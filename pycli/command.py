@@ -7,9 +7,9 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-from src.helper_types import Command
-from src.utils import usage_from_model, get_annotation_representation, argname_from_fieldname
-from src.format import format_error
+from pycli.helper_types import Command
+from pycli.utils import usage_from_model, get_annotation_representation, argname_from_fieldname
+from pycli.format import format_error
 from pydantic import ValidationError
 
 @dataclass(frozen=True)

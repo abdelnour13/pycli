@@ -1,8 +1,8 @@
 import inspect
 from typing import Optional, Dict, List, Callable
-from src.command import CommandInfo, Example
-from src.helper_types import Command
-from src.utils import create_model_from_func
+from pycli.command import CommandInfo, Example
+from pycli.helper_types import Command
+from pycli.utils import create_model_from_func
 
 class CommandStore:
 

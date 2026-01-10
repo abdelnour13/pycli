@@ -8,11 +8,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
-from src.command import format_examples
-from src.command_store import CommandStore, Group
-from src.helper_types import Predicate
-from src.format import format_error
-from src.utils import (
+from pycli.command import format_examples
+from pycli.command_store import CommandStore, Group
+from pycli.helper_types import Predicate
+from pycli.format import format_error
+from pycli.utils import (
     args2dict, 
     unflatten_dict, 
     argname_from_fieldname,
