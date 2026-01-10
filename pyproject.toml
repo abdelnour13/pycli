@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pycli"
+version = "0.1.0"
+description = "A simple and flexible CLI framework built around Pydantic."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name="FELLAH Abdelnour", email="ab.fellah@esi-sba.dz"}
+]
+license = {text="MIT"}
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "rich >= 13.9.4",
+    "pydantic >= 2.10.6"
+]
+
+[project.urls]
+"Homepage" = "https://github.com/ebimsv/mlpredictor"

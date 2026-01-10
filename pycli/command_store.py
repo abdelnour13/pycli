@@ -1,0 +1,114 @@
+import inspect
+from typing import Optional, Dict, List, Callable
+from src.command import CommandInfo, Example
+from src.helper_types import Command
+from src.utils import create_model_from_func
+
+class CommandStore:
+
+    def __init__(self) -> None:
+        self._cmds : Dict[str, CommandInfo] = dict()
+
+    def create_cmd(self,
+        cmd : Command, 
+        name : str,
+        description : Optional[str] = None,
+        examples : Optional[List[Example]] = None,
+        add_help : bool = True,
+        strict : bool = True
+    ) -> CommandInfo:
+        
+        is_class = inspect.isclass(cmd)
+                
+        ### Create Model
+        pydantic_model = create_model_from_func(
+            f'{name.capitalize()}Config', 
+            cmd.__init__ if is_class else cmd, 
+            add_help=add_help
+        )
+
+        examples = examples or []
+
+        ### Validate All Examples
+        for example in examples:
+            pydantic_model(**example.args)
+
+        if is_class:
+
+            cls = cmd
+
+            def __new_cmd__(*args, **kwargs) -> None:
+                cls(*args, **kwargs)()
+
+            cmd = __new_cmd__
+        
+        return CommandInfo(
+            name=name,
+            cmd=cmd,
+            pydantic_model=pydantic_model,
+            description=description,
+            examples=examples,
+            strict=strict,
+            has_help=add_help
+        )
+
+    def add_command(self,
+        cmd : Command, 
+        name : Optional[str] = None,
+        description : Optional[str] = None,
+        examples : Optional[List[Example]] = None,
+        add_help : bool = True,
+        strict : bool = True
+    ) -> None:
+        
+        name = name if name is not None else cmd.__name__
+        
+        if name in self._cmds:
+            raise ValueError(f"Command {name} already exists.")
+
+        self._cmds[name] = self.create_cmd(cmd, name, description, examples, add_help, strict)
+
+    def register_command(self, 
+        name : Optional[str] = None,
+        description : Optional[str] = None,
+        examples : Optional[List[Example]] = None,
+        add_help : bool = True,
+        strict : bool = True
+    ) -> Callable[[Command], Command]:
+        
+        def __wrap__(cmd : Command) -> Command:
+            self.add_command(cmd, name, description, examples, add_help, strict)
+            return cmd
+        
+        return __wrap__
+    
+    def commands(self) -> Dict[str, CommandInfo]:
+        return self._cmds.copy()
+    
+    def get_command(self, name : str) -> CommandInfo:
+        return self._cmds[name]
+    
+
+class Group(CommandStore):
+
+    def __init__(self, 
+        add_help : Optional[bool] = None, 
+        strict : Optional[bool] = None
+    ) -> None:
+        super().__init__()
+        self.add_help = add_help
+        self.strict = strict
+
+    def create_cmd(self, 
+        cmd : Command, 
+        name : str , 
+        description : Optional[str] = None, 
+        examples : Optional[List[Example]] = None, 
+        add_help : bool = True, 
+        strict : bool = True
+    ) -> CommandInfo:
+        
+        add_help = add_help if self.add_help is None else self.add_help
+        strict = strict if self.strict is None else self.strict
+
+        return super().create_cmd(cmd, name, description, examples, add_help, strict)

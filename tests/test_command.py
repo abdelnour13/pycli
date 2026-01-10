@@ -1,0 +1,140 @@
+import pytest
+import sys
+sys.path.append('.')
+from rich.console import Console
+from unittest.mock import MagicMock
+from src.command_store import CommandStore
+
+############################################# TestExecute #############################################
+
+def command(arg0 : int, arg1 : bool):
+    pass
+
+def command2(arg0 : int, help : bool):
+    pass
+
+class TestExecute:
+
+    def test_correct_arg(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+
+        # Because the dataclass is frozen
+        object.__setattr__(cmd, 'display_help', MagicMock())
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+        object.__setattr__(cmd, 'cmd', MagicMock())
+
+        cmd.execute(
+            prog="test.py",
+            console=Console(),
+            arg0=5,
+            arg1=True
+        )
+
+        assert cmd.display_help.call_count == 0, \
+            f"Method 'display_help' should not be called but it is called {cmd.display_help.call_count} times."
+
+        assert cmd.display_validation_errors.call_count == 0, \
+            f"Method 'display_validation_errors' should not be called but it is called {cmd.display_validation_errors.call_count} times."
+        
+        assert cmd.cmd.call_count == 1, \
+            f"Method 'cmd' should be called once it is called {cmd.cmd.call_count} times."
+        
+    def test_incorrect_arg(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+
+        object.__setattr__(cmd, 'display_help', MagicMock())
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+        object.__setattr__(cmd, 'cmd', MagicMock())
+
+        cmd.execute(
+            prog="test.py",
+            console=Console(),
+            arg0="not-valid-number",
+            arg1=True
+        )
+
+        assert cmd.display_help.call_count == 0, \
+            f"Method 'display_help' should not be called but it was called {cmd.display_help.call_count} times."
+
+        assert cmd.display_validation_errors.call_count == 1, \
+            f"Method 'display_validation_errors' should be called once but it was called {cmd.display_validation_errors.call_count} times."
+        
+        assert cmd.cmd.call_count == 0, \
+            f"Method 'cmd' should not be called it was called {cmd.cmd.call_count} times."
+        
+    def test_help_when_default(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+
+        object.__setattr__(cmd, 'display_help', MagicMock())
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+        object.__setattr__(cmd, 'cmd', MagicMock())
+
+        cmd.execute(
+            prog="test.py",
+            console=Console(),
+            help=True
+        )
+
+        assert cmd.display_help.call_count == 1, \
+            f"Method 'display_help' should be called once but it was called {cmd.display_help.call_count} times."
+
+        assert cmd.display_validation_errors.call_count == 0, \
+            f"Method 'display_validation_errors' should not be called but it was called {cmd.display_validation_errors.call_count} times."
+        
+        assert cmd.cmd.call_count == 0, \
+            f"Method 'cmd' should not be called it was called {cmd.cmd.call_count} times."
+        
+    def test_help_when_not_provided(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd", add_help=False)
+
+        object.__setattr__(cmd, 'display_help', MagicMock())
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+        object.__setattr__(cmd, 'cmd', MagicMock())
+
+        cmd.execute(
+            prog="test.py",
+            console=Console(),
+            help=True
+        )
+
+        assert cmd.display_help.call_count == 0, \
+            f"Method 'display_help' should not be called but it was called {cmd.display_help.call_count} times."
+
+        assert cmd.display_validation_errors.call_count == 1, \
+            f"Method 'display_validation_errors' should be called once but it was called {cmd.display_validation_errors.call_count} times."
+        
+        assert cmd.cmd.call_count == 0, \
+            f"Method 'cmd' should not be called it was called {cmd.cmd.call_count} times."
+        
+    def test_help_when_overriden(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command2, "cmd", add_help=False)
+
+        object.__setattr__(cmd, 'display_help', MagicMock())
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+        object.__setattr__(cmd, 'cmd', MagicMock())
+
+        cmd.execute(
+            prog="test.py",
+            console=Console(),
+            arg0=5,
+            help=True
+        )
+
+        assert cmd.display_help.call_count == 0, \
+            f"Method 'display_help' should not be called but it was called {cmd.display_help.call_count} times."
+
+        assert cmd.display_validation_errors.call_count == 0, \
+            f"Method 'display_validation_errors' should not be called but it was called {cmd.display_validation_errors.call_count} times."
+        
+        assert cmd.cmd.call_count == 1, \
+            f"Method 'cmd' should be called once but it was called {cmd.cmd.call_count} times."
