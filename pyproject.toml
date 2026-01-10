@@ -23,4 +23,4 @@ dependencies = [
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/ebimsv/mlpredictor"
+"Homepage" = "https://github.com/abdelnour13/pycli"
