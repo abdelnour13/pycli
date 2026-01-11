@@ -11,7 +11,8 @@ from pycli.utils import (
     get_annotation_representation,
     argname_from_fieldname,
     unflatten_dict,
-    usage_from_model
+    usage_from_model,
+    flatten_dict
 )
 
 ########################## TestAnntationTools ##########################
@@ -51,6 +52,70 @@ class TestAnnotationUtils:
         result = get_annotation_representation(annotation)
         assert result == expected, f"Found annotation representation {result} when {expected} is expected."
 
+############################## TestFlattenDict #############################
+
+class TestFlattenDict:
+
+    @pytest.mark.parametrize(
+        "input, expected",
+        [
+            (
+                {},
+                {}
+            ),
+            (
+                {
+                    "a" : "a",
+                    "b" : "b"
+                },
+                {
+                    "a" : "a",
+                    "b" : "b"
+                }
+            ),
+            (
+                {
+                    "a" : "a",
+                    "b" : {
+                        "c" : "c",
+                        "d" : "d"
+                    },
+                    "e" : "e"
+                },
+                {
+                    "a" : "a",
+                    "b.c" : "c",
+                    "b.d" : "d",
+                    "e" : "e"
+                }
+            ),
+            (
+                {
+                    "a" : "a",
+                    "b" : {
+                        "c" : "c",
+                        "d" : "d",
+                        "k" : {
+                            "l" : "l",
+                            "m" : "m"
+                        }
+                    },
+                    "e" : "e"
+                },
+                {
+                    "a" : "a",
+                    "b.c" : "c",
+                    "b.d" : "d",
+                    "b.k.l" : "l",
+                    "b.k.m" : "m",
+                    "e" : "e"
+                }
+            )
+        ]
+    )
+    def test_flatten_dict(self, input : Dict[str, Any], expected : Dict[str, Any]):
+        r = flatten_dict(input_dict=input)
+        assert r == expected, f"Expected flattened dictionary to be {expected}, found {r}."
 
 ########################## TestArgnameFromFieldName ###########################
 
