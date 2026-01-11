@@ -54,7 +54,6 @@ A `version` flag will also be available at the CLI's level :
 <img src="./images/unknown-command.png" />
 <br />
 <img src="./images/unknown-option.png" />
-<br /><br />
 
 # Validation Errors
 
@@ -64,9 +63,62 @@ A `version` flag will also be available at the CLI's level :
 
 # Examples
 
-# Nested Flags
+You can add usage examples to be displayed when the `help` flag is used on the command level or the CLI level. On the CLI level the first example from each command is displayed.
+
+```python
+from pycli import Cli, Example
+
+cli = ... # Create CLI instance
+
+@cli.register_command(
+    name="stats",
+    description="Displays statistics about a given file if exists.",
+    examples=[
+        Example(
+            args = { "filename" : "data.csv" },
+            description="Display statistics for the file 'data.csv'."
+        )
+    ]
+)
+def stats(filename : str):
+    ...
+
+# Rest of the code
+
+```
+
+The output for the CLI and command level :
+
+<img src="./images/cli-help-examples.png" />
+<img src="./images/cmd-help-examples.png" />
 
 # Class based commands
+
+The `register_command` decorator can also be used for classes, all the arguments have to be passed through the contructor and the `__call__` method must be defined with no parameters : 
+
+```python
+from pycli import Cli, Example
+
+cli = Cli(...)
+
+@cli.register_command(
+    name="stats",
+    description="Displays statistics about a given file if exists.",
+)
+class StatsCommand:
+
+    def __init__(self, filename : str):
+        self.filename = filename
+
+    def __call__(self):
+        print(f"File {self.filename} : size : 10.59Kb.")
+
+
+if __name__ == '__main__':
+    cli.run()
+```
+
+# Nested Flags
 
 # Scan a directory
 
