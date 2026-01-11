@@ -2,9 +2,9 @@ import pytest
 import sys
 sys.path.append('.')
 from pydantic import ValidationError
-from src.helper_types import Command
-from src.command import CommandInfo, Example
-from src.command_store import CommandStore, Group
+from pycli.helper_types import Command
+from pycli.command import CommandInfo, Example
+from pycli.command_store import CommandStore, Group
 
 ######################## TestCreateCommand ########################
 

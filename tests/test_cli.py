@@ -4,7 +4,7 @@ import os
 sys.path.append('.')
 from pathlib import Path
 import tempfile
-from src import Cli, Group
+from pycli import Cli, Group
 from unittest.mock import MagicMock
 
 ################################# TestFileSystemRelated #################################

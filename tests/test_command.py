@@ -1,9 +1,8 @@
-import pytest
 import sys
 sys.path.append('.')
 from rich.console import Console
 from unittest.mock import MagicMock
-from src.command_store import CommandStore
+from pycli.command_store import CommandStore
 
 ############################################# TestExecute #############################################
 

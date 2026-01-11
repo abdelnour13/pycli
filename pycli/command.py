@@ -8,7 +8,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 from pycli.helper_types import Command
-from pycli.utils import usage_from_model, get_annotation_representation, argname_from_fieldname
+from pycli.utils import usage_from_model, get_annotation_representation, argname_from_fieldname, flatten_dict, flatten_model_fields
 from pycli.format import format_error
 from pydantic import ValidationError
 
@@ -26,29 +26,33 @@ def format_usage(usage : List[str]) -> str:
 
     return f"  [cyan]{' '.join(repr)}[/cyan]"
 
-def format_example(example : Example) -> List[object]:
+def format_example(example : Example, prog : str, cmd : str) -> List[object]:
 
     printables = []
     
     printables.append(f"  [dim]# {example.description}[/dim]")
-    printables.append(
-        f"  [cyan]$ python3 main.py {' '.join([f'{argname_from_fieldname(key)}={value}' for key, value in example.args.items() if value is not None])}[/cyan]\n"
-    )
+
+    printables.append(f"[cyan]   python3 {prog} {cmd}[/cyan]")
+
+    for key, value in flatten_dict(example.args).items():
+
+        if value is not None:
+            printables[-1] += f" [cyan]{f'{argname_from_fieldname(key)}={value}'}[/cyan]"
 
     return printables
 
-def format_examples(examples : List[Example]) -> List[object]:
+def format_examples(examples : List[Example], prog : str, cmd : str) -> List[object]:
 
     printables = []
 
     printables.append("[bold green]EXAMPLES[/bold green]\n")
     
     for example in examples:
-        printables.extend(format_example(example))
+        printables.extend(format_example(example, prog, cmd))
 
     return printables
 
-def format_command(cmd : 'CommandInfo') -> List[object]:
+def format_command(cmd : 'CommandInfo', prog : str) -> List[object]:
 
     printables = []
 
@@ -75,21 +79,27 @@ def format_command(cmd : 'CommandInfo') -> List[object]:
 
         arg_table = Table(show_header=False, box=None, padding=(0, 2))
 
-        arg_table.add_column(style="magenta", width=20)
+        arg_table.add_column(style="magenta", width=40)
         arg_table.add_column(style="yellow")
         arg_table.add_column(style="white")
                 
-        for arg_name, arg_info in cmd.pydantic_model.model_fields.items():
+        for arg_name, arg_info in flatten_model_fields(cmd.pydantic_model).items():
+
             type_name = get_annotation_representation(arg_info.annotation)
             type_name = Text(type_name)
-            arg_table.add_row(f"--{arg_name}", type_name, arg_info.description)
+
+            arg_table.add_row(
+                argname_from_fieldname(arg_name), 
+                type_name, 
+                arg_info.description
+            )
             
     printables.append(arg_table)
     printables.append("")
     
     ### Examples
     if len(cmd.examples) > 0:
-        printables.extend(format_examples(cmd.examples))
+        printables.extend(format_examples(cmd.examples, prog, cmd.name))
 
     return printables
 
@@ -113,8 +123,8 @@ class CommandInfo:
             os.path.basename(sys.argv[0])
         )
     
-    def display_help(self, console : Console) -> str:
-        console.print(*format_command(self), sep="\n")  
+    def display_help(self, console : Console, prog : str) -> str:
+        console.print(*format_command(self, prog), sep="\n")  
 
     def display_validation_errors(self, console : Console, error : ValidationError, prog : str):
         
@@ -131,10 +141,10 @@ class CommandInfo:
         console : Console, 
         **kwargs : Any,
     ) -> None:
-
+        
         ### Check For Help Flag
         if self.has_help and kwargs.get('help', False):
-            self.display_help(console)
+            self.display_help(console, prog)
             return
                 
         ### Check For Validation

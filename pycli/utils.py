@@ -2,6 +2,7 @@ import re
 import inspect
 from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated
 from pydantic import BaseModel, create_model, Field
+from pydantic.fields import FieldInfo
 from argparse import ArgumentParser, SUPPRESS
 
 T = TypeVar('T')
@@ -25,60 +26,118 @@ def get_original_type_from_annotation(type_ : Type) -> Type:
     else:
         return type_.mro()[0]
     
+def flatten_model_fields(
+    type_ : Type[BaseModel], 
+    out_ : Optional[Dict[str, FieldInfo]] = None,
+    prefix : Optional[str] = None
+) -> Dict[str, FieldInfo]:
+
+    if out_ is None:
+        out_ = dict()
+
+    for field_name, field_info in type_.model_fields.items():
+
+        og_type = get_original_type_from_annotation(field_info.annotation)
+
+        if issubclass(og_type, BaseModel):
+
+            if prefix is not None:
+                prefix_ = '.'.join([prefix, field_name])
+            else:
+                prefix_ = field_name
+
+            flatten_model_fields(og_type, out_, prefix_)
+
+        else:
+
+            if prefix is not None:
+                field_name = '.'.join([prefix, field_name])
+
+            out_[field_name] = field_info
+
+    return out_
+
+def flatten_dict(
+    input_dict : Dict[str, Any], 
+    out_ : Optional[Dict[str, Any]] = None,
+    prefix : Optional[str] = None
+) -> Dict[str, Any]:
+
+    if out_ is None:
+        out_ = dict()
+
+    for field_name, field_value in input_dict.items():
+
+        if isinstance(field_value, dict):
+
+            if prefix is not None:
+                prefix_ = '.'.join([prefix, field_name])
+            else:
+                prefix_ = field_name
+
+            flatten_dict(field_value, out_, prefix_)
+
+        else:
+
+            if prefix is not None:
+                field_name = '.'.join([prefix, field_name])
+
+            out_[field_name] = field_value
+
+    return out_
+    
 def get_annotation_representation(type_ : Type) -> str:
 
     if get_origin(type_) == Annotated:
         type_ = get_args(type_)[0]
-    
-    return str(type_) \
+
+    args = get_args(type_)
+
+    og_type_repr = re.sub(r"\[.+\]", '',str(type_)) \
         .strip('<>') \
         .replace('class', '') \
         .strip("' ") \
         .split('.')[-1]
-
-def argname_from_fieldname(field_name : str, prefix : Optional[str] = None) -> str:
+            
+    if len(args) == 0:
+        return og_type_repr
     
-    field_name = re.sub("_","-", field_name)
+    if (
+        get_origin(type_) == Union and
+        len(args) == 2 and
+        args[1] == type(None)
+    ):
+        args_repr = get_annotation_representation(args[0])
+    else:
+        args_repr = ', '.join([
+            get_annotation_representation(arg) for arg in args
+        ])
 
-    ### Assume prefix have "--"
-    ### This is to handle nested flags
-    if prefix:
-        return '.'.join([prefix, field_name])
-    
-    return f"--{field_name}"
+    return f'{og_type_repr}[{args_repr}]'
+
+def argname_from_fieldname(field_name : str) -> str:
+    return f"--{re.sub("_","-", field_name)}"
 
 def create_argparser_from_model(
     cls : Type[BaseModel], 
     parser : Optional[ArgumentParser] = None,
-    prefix : Optional[str] = None
 ) -> ArgumentParser:
 
     if parser is None:
         parser = ArgumentParser(add_help=False)
 
-    for field_name, field_info in cls.model_fields.items():
+    for field_name, field_info in flatten_model_fields(cls).items():
 
-        field_name = argname_from_fieldname(field_name, prefix)
+        field_name = argname_from_fieldname(field_name)
 
         type_ = get_original_type_from_annotation(field_info.annotation)
 
-        if issubclass(
-            type_,
-            BaseModel
-        ):
-            create_argparser_from_model(
-                type_,
-                parser,
-                prefix=field_name
-            )
+        if type_ in (tuple, list):
+            parser.add_argument(field_name, default=SUPPRESS, nargs="*")
+        elif type_ == bool:
+            parser.add_argument(field_name, action='store_true')
         else:
-
-            if type_ in (tuple, list):
-                parser.add_argument(field_name, default=SUPPRESS, nargs="*")
-            elif type_ == bool:
-                parser.add_argument(field_name, action='store_true')
-            else:
-                parser.add_argument(field_name, default=SUPPRESS)
+            parser.add_argument(field_name, default=SUPPRESS)
 
     return parser
 
@@ -122,6 +181,14 @@ def unflatten_dict(arg : Dict[str, Any]) -> Dict[str, Any]:
 
     return unflattened
 
+def print_result(fn):
+
+    def __wrap__(*args, **kwargs):
+        r = fn(*args, **kwargs)
+        print(r.model_fields)
+        return r
+    
+    return __wrap__
 
 def create_model_from_func(
     name : str,
@@ -157,31 +224,19 @@ def usage_from_model(
     model : Type[BaseModel], 
     cmd_name : str,
     prog : Optional[str],
-    prefix : Optional[str] = None,
     repr : Optional[List[str]] = None
 ) -> List[str]:
 
     if repr is None:
         repr = [f"python3 {prog}", cmd_name]
 
-    for field_name, field_info in model.model_fields.items():
+    for field_name, field_info in flatten_model_fields(model).items():
 
-        field_name = argname_from_fieldname(field_name, prefix)
+        field_name = argname_from_fieldname(field_name)
 
         type_ = get_original_type_from_annotation(field_info.annotation)
 
-        if issubclass(
-            type_,
-            BaseModel
-        ):
-            usage_from_model(
-                model=type_,
-                cmd_name=cmd_name,
-                prog=prog,
-                prefix=field_name,
-                repr=repr
-            )
-        elif type_ == bool:
+        if type_ == bool:
             repr.append(f'[{field_name}]')
         else:
 

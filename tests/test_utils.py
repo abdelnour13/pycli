@@ -4,7 +4,7 @@ sys.path.append('.')
 from typing import Annotated, Optional, Union
 from pydantic import AfterValidator, ValidationError, BaseModel
 from typing import Callable, Any, Dict, List, Type
-from src.utils import (
+from pycli.utils import (
     create_model_from_func,
     args2dict,
     get_original_type_from_annotation,
@@ -44,7 +44,7 @@ class TestAnnotationUtils:
             (Annotated[str, ()], 'str'),
             (Annotated[Optional[int], ()], 'Optional[int]'), 
             (Union[int, None], 'Optional[int]'),    
-            # (List[Annotated[int, ()]], 'List[int]'),
+            (List[Annotated[int, ()]], 'List[int]'),
         ]
     )
     def test_get_annotation_representation(self, annotation: Type, expected: str) -> None:
@@ -57,17 +57,17 @@ class TestAnnotationUtils:
 class TestArgnameFromFieldName:
 
     @pytest.mark.parametrize(
-        argnames="field_name, prefix, expected",
+        argnames="field_name, expected",
         argvalues=[
-            ('name', None, '--name'),
-            ('name_name', None, '--name-name'),
-            ('name_name', '--prefix', '--prefix.name-name'),
-            ('first_second', '--cfg', '--cfg.first-second'),  # extra coverage
-            ('simple', '', '--simple'),                       # empty prefix
+            ('name', '--name'),
+            ('name_name', '--name-name'),
+            ('prefix.name_name', '--prefix.name-name'),
+            ('cfg.first_second', '--cfg.first-second'),  # extra coverage
+            ('simple', '--simple'),                       # empty prefix
         ]
     )
-    def test_argname_from_fieldname(self, field_name: str, prefix: Optional[str], expected: str):
-        result = argname_from_fieldname(field_name, prefix)
+    def test_argname_from_fieldname(self, field_name: str, expected: str):
+        result = argname_from_fieldname(field_name)
         assert result == expected, f"Found argument name {result} when it should be {expected}"
 
 ########################### TestCreateModelFromFunc ###########################
@@ -356,7 +356,6 @@ class TestUsageFromModel:
             model=model,
             cmd_name='test',
             prog='test.py',
-            prefix=None,
             repr=None
         )
 

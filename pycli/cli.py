@@ -3,15 +3,14 @@ import re
 import os
 from importlib import util
 from typing import Optional, List, Union
-from pydantic import ValidationError, Field
+from pydantic import Field
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
-from pycli.command import format_examples
+from pycli.command import format_example
 from pycli.command_store import CommandStore, Group
 from pycli.helper_types import Predicate
-from pycli.format import format_error
 from pycli.utils import (
     args2dict, 
     unflatten_dict, 
@@ -146,12 +145,16 @@ class Cli(CommandStore):
             printables.append("")
 
         ### Examples
-        examples = [cmd.examples[0] for cmd in self._cmds.values() if len(cmd.examples) > 0]
+        if len([cmd for cmd in self._cmds.values() if len(cmd.examples) > 0]) > 0:
 
-        if len(examples) > 0:
-            printables.extend(format_examples(examples))
+            printables.append("[bold green]EXAMPLES[/bold green]\n")
+            
+            for cmd in self._cmds.values():
 
-        return printables
+                if len(cmd.examples) > 0:
+                    printables.extend(format_example(cmd.examples[0], self.prog(), cmd.name))
+
+            return printables
 
     def display_help(self) -> None:
         self.console.print(*self.format(), sep="\n")
@@ -245,7 +248,7 @@ class Cli(CommandStore):
                 self.error(unk_args[0])
                 return
 
-            cmd = self.default_cmd
+            cmd = default_cmd
             name = None
         
         ### Else command exist
@@ -260,6 +263,7 @@ class Cli(CommandStore):
             )
 
         ### Check for strict flag
+
         if len(unk_args) > 0 and cmd.strict:
             self.error(unk_args[0], error_type='option', cmd=name)
             return
