@@ -41,10 +41,13 @@ def main():
     convertor = Ansi2HTMLConverter(inline=True)
     converted = convertor.convert(raw_output, full=False)
 
-    ### Clean text
+    ### Clean text & post processing
     lines = converted.split("\n")
     lines = lines[1:-3]
     converted = "\n".join(lines)
+
+    converted = converted.replace("✗ Error", "<span style='font-size: 13.25px;' >✗ Error</span>")
+    converted = converted.replace("✗ Configuration Error", "<span style='font-size: 13.75px;' >✗ Configuration Error</span>")
 
     ### Insert to template    
     lines = [
