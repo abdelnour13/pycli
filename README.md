@@ -120,6 +120,121 @@ if __name__ == '__main__':
 
 # Nested Flags
 
+[Pycli](https://github.com/abdelnour13/pycli) supports highly structured inputs by defining an argument as being another [pydantic](https://docs.pydantic.dev/latest/) class :
+
+```python
+cli = Cli(...)
+
+class ModelConfig(BaseModel):
+    act : str
+    num_layers : int
+
+@cli.register_command(
+    name="stats",
+    description="Displays statistics about a given file if exists.",
+    examples=[
+        Example(
+            args = { 
+                "epochs" : 5,
+                "lr" : 0.001,
+                "model_conf" : {
+                    "act" : "relu",
+                    "num_layers" : 3
+                }
+            },
+            description="Display statistics for the file 'data.csv'."
+        )
+    ]
+)
+def train(epochs : int, lr : float, model_conf : ModelConfig):
+    ...
+
+if __name__ == '__main__':
+    cli.run()
+```
+
+<img src="./images/cmd-help-nested.png" />
+
 # Scan a directory
 
+For a CLI that supports a large number of commands it is convenient to define them in several files and have them registered automatically :
+
+```text
+project
+├── commands
+│   └── stats_cmd.py
+├── instance.py
+├── main.py
+```
+
+- instance.py :
+
+``` python
+from pycli import Cli
+
+cli = Cli(
+    name="ml-tools", 
+    description="A CLI tool that contains various Machine Learning models all in one place",
+    version="1.0.0"
+)
+```
+
+- main.py :
+
+```python
+from instance import cli
+
+if __name__ == '__main__':
+    cli.scan_dir("commands", pattern_or_predicate="(.+)_cmd.py")
+    cli.run()
+```
+
+- commands/stats.py :
+
+```python
+from instance import cli
+
+@cli.register_command(
+    name="stats",
+    description="Displays statistics about a given file if exists."
+)
+def stats(filename : str):
+    print(f"File {filename} : size : 10.59Kb.")
+```
+
 # Groups
+
+Another way to structure your commands is by using groups : 
+
+- main.py :
+
+```python
+from pycli import Cli
+from commands.file_tools import group as ft_grp
+
+cli = Cli(
+    name="ml-tools", 
+    description="A CLI tool that contains various Machine Learning models all in one place",
+    version="1.0.0"
+)
+
+
+if __name__ == '__main__':
+    cli.add_group(ft_grp)
+    cli.run()
+```
+
+- commands/file_tools.py :
+
+```python
+from pycli import Group
+
+group = Group()
+
+@group.register_command(
+    name="stats",
+    description="Displays statistics about a given file if exists."
+)
+def stats(filename : str):
+    print(f"File {filename} : size : 10.59Kb.")
+```
