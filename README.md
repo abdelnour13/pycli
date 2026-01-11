@@ -40,16 +40,12 @@ if __name__ == '__main__':
 
 A `help` flag will be available at the CLI level as well as at the individual command level : 
 
-<img src="./images/basic-help.png" />
-<br />
+<img src="./images/cli-help.png" />
 <img src="./images/command-help.png" />
-
-<br/>
 
 A `version` flag will also be available at the CLI's level :
 
-<img src="./images/cli-version.png" /><br /><br />
-
+<img src="./images/cli-version.png" />
 
 # Unknown commands / flags handling
 
