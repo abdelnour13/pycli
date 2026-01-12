@@ -2,7 +2,7 @@ import sys
 import re
 import os
 from importlib import util
-from typing import Optional, List, Union, Tuple, Dict, Any
+from typing import Optional, List, Union, Dict, Any, Generator
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
@@ -11,11 +11,21 @@ from pycli.field import Field
 from pycli.command import format_flag, CommandInfo
 from pycli.command_store import CommandStore, Group
 from pycli.helper_types import Predicate
+from itertools import chain
+from dataclasses import dataclass
 from pycli.utils import (
     args2dict, 
     unflatten_dict, 
     get_annotation_representation,
 )
+
+@dataclass
+class Request:
+    prog : Optional[str] = None
+    name : Optional[str] = None
+    argv : Optional[List[str]] = None
+    cmd  : Optional[CommandInfo] = None
+    args_dict : Optional[Dict[str, Any]] = None
 
 
 class Cli(CommandStore):
@@ -33,15 +43,6 @@ class Cli(CommandStore):
 
         self.default_cmd = self.create_cmd(self.default, "default", add_help=False, strict=True)
         self.console = Console()
-
-        self.__args : Optional[List[str]] = None
-
-    def prog(self) -> str:
-
-        if self.__args is None:
-            raise Exception(f"{self.__args} is None.")
-        
-        return self.__args[0]
 
     def _get_files(self,
         root : str, 
@@ -161,6 +162,9 @@ class Cli(CommandStore):
                     printables.extend(cmd.examples[0].format(self.prog(), cmd.name))
 
         return printables
+    
+    def prog():
+        return os.path.basename(sys.argv[0])
 
     def display_help(self) -> None:
         self.console.print(*self.format(), sep="\n")
@@ -182,13 +186,12 @@ class Cli(CommandStore):
             return
 
     def error(self,
+        prog : str,
         name : str = None, 
         error_type : Optional[str] = None,
         cmd : Optional[str] = None
     ) -> None:
         
-        prog = self.prog()
-
         error_type = error_type if error_type is not None else (
             "option" if name.startswith("-")
             else "command"
@@ -221,67 +224,75 @@ class Cli(CommandStore):
             padding=(1, 2)
         ))
 
-        # Exit
-        sys.exit(0)
+    def _resolve_command(self, req : Request) ->  Generator[bool, None, None]:
 
-    def _resolve_command(self, 
-        name : Optional[str] = None, 
-        argv : Optional[List[str]] = None
-    ) -> Tuple[str, List[str], CommandInfo]:
-        
-        argv = argv if argv is not None else sys.argv
-        self.__args = argv
-        argv = argv[1:] # Ignore prog name
+        req.argv = req.argv if req.argv is not None else sys.argv
+        req.prog = req.argv[0]
+        req.argv = req.argv[1:] # Ignore program name
 
         # Get command name
-        if name is None:
-            name = argv[0]
-            argv = argv[1:]
+        if req.name is None:
+            req.name = req.argv[0]
+            req.argv = req.argv[1:]
 
         # Get the command to run
-        if name not in self._cmds:
-            return name, argv, self.default_cmd
+        if req.name not in self._cmds:
+            req.cmd = self.default_cmd
+        else:
+            req.cmd = self.get_command(req.name)
         
-        return name, argv, self.get_command(name)
+        yield True
     
-    def _handle_unk_command(self, 
-        name : str,
-        argv : List[str],
-        cmd : CommandInfo
-    ) -> Dict[str, Any]:
+    def _parse_args(self, req : Request) -> Generator[bool, None, None]:
         
-        cmd_name = None if cmd is self.default_cmd else cmd.name
-        error_type = None if cmd is self.default_cmd else "option"
-        cmd_args = [name, *argv] if cmd is self.default_cmd else argv
+        cmd_name = None if req.cmd is self.default_cmd else req.name
+        error_type = None if req.cmd is self.default_cmd else "option"
+        cmd_args = [req.name, *req.argv] if req.cmd is self.default_cmd else req.argv
         
         args_dict, unk_args = args2dict(
-            cls=cmd.pydantic_model,
+            cls=req.cmd.pydantic_model,
             args=cmd_args,
             return_unknown_args=True
         )
 
         if (
             len(unk_args) > 0 and 
-            cmd.strict
+            req.cmd.strict
         ):
-            self.error(unk_args[0], error_type=error_type, cmd=cmd_name)
+            self.error(req.prog, unk_args[0], error_type=error_type, cmd=cmd_name)
+            yield False
+        
+        req.args_dict = unflatten_dict(args_dict)
 
-        return unflatten_dict(args_dict)
-            
+        yield True
+    
+    def _execute_command(self, req: Request) -> Generator[bool, None, None]:
+
+        req.cmd.execute(
+            prog=req.prog,
+            console=self.console,
+            **req.args_dict
+        )
+
+        yield True
+
     def run(self, 
         name : Optional[str] = None,
         argv : Optional[List[str]] = None
     ) -> None:
-
-        name, argv, cmd = self._resolve_command(name, argv)  
-        args_dict = self._handle_unk_command(name, argv, cmd)     
-
-        ### Execute The Command
-        cmd.execute(
-            prog=self.prog(),
-            console=self.console,
-            **args_dict
+        
+        req = Request(
+            name=name,
+            argv=argv
         )
+
+        for should_continue in chain(
+            self._resolve_command(req),
+            self._parse_args(req),
+            self._execute_command(req)
+        ):
+            if not should_continue:
+                break
 
     def __call__(self) -> None:
         self.run()
