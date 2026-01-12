@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import json
 sys.path.append('.')
 from rich.console import Console
 from unittest.mock import MagicMock, patch
@@ -158,6 +159,26 @@ class TestExecute:
 
                 assert mock_write.call_count == 1, f"write_object should be called once but it was called {mock_write.call_count} times."
 
+    def test_from_conf_provided(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, 'cmd')
+
+        with tempfile.NamedTemporaryFile("w", suffix='.json') as f:
+
+            args_dict = { "arg0" : 5, "arg1" : True }
+            json.dump(args_dict, f)
+
+            with patch("pycli.command.read_object") as mock_read:
+
+                cmd.execute(
+                    prog="test.py",
+                    console=Console(),
+                    from_conf=f.name
+                )
+
+                assert mock_read.call_count == 1, f"read_object should be called once but it was called {mock_read.call_count} times."
+
     def test_save_to_not_provided(self):
 
         cmd_store = CommandStore()
@@ -174,6 +195,22 @@ class TestExecute:
 
             assert mock_write.call_count == 0, f"write_object should not be called but it was called {mock_write.call_count} times."
 
+    def test_from_conf_not_provided(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+            
+        with patch("pycli.command.read_object") as mock_read:
+
+            cmd.execute(
+                prog="test.py",
+                console=Console(),
+                arg0=5,
+                arg1=True,
+            )
+
+            assert mock_read.call_count == 0, f"read_object should not be called but it was called {mock_read.call_count} times."
+
     def test_save_to_provided_wrong_extension(self):
 
         cmd_store = CommandStore()
@@ -189,6 +226,25 @@ class TestExecute:
                 arg0=5,
                 arg1=True,
                 save_to=f.name
+            )
+
+            m = cmd.display_validation_errors
+
+            assert m.call_count == 1, f"write_object should be called once but it was called {m.call_count} times."
+
+    def test_from_conf_provided_wrong_extension(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+
+        with tempfile.NamedTemporaryFile("w", suffix='.csv') as f:
+        
+            cmd.execute(
+                prog="test.py",
+                console=Console(),
+                from_to=f.name
             )
 
             m = cmd.display_validation_errors

@@ -177,7 +177,7 @@ class TestGroup:
             Cmd
         ]
     )
-    def test_doverride(self, cmd : Command):
+    def test_override(self, cmd : Command):
 
         group = Group(add_help=False, strict=False)
 

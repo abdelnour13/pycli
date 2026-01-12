@@ -12,7 +12,7 @@ from pycli.helper_types import Command
 from pycli.utils import usage_from_model, get_annotation_representation, flatten_model_fields
 from pycli.format_utils import format_error, format_examples, format_flag
 from pycli.example import Example
-from pycli.io import write_object
+from pycli.io import write_object, read_object
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,7 @@ class CommandInfo:
     examples : List[Example]
     has_help : bool
     has_save_to : bool
+    has_from_conf : bool
     strict : bool
 
     @property
@@ -120,15 +121,20 @@ class CommandInfo:
             self.display_help(console, prog)
             return
         
-        save_to : Optional[str] = None
-                
+        from_conf : Optional[str] = kwargs.get('from_conf', None)
+        
+        if self.has_from_conf and from_conf is not None:
+            kwargs = read_object(from_conf)
+        
+        save_to : Optional[str] = None  
+
         ### Check For Validation
         try:
 
             kwargs = dict(self.pydantic_model(**kwargs))
 
-            if self.has_help:
-                kwargs.pop('help', None)
+            kwargs.pop('help', None)
+            kwargs.pop('from_conf', None)
 
             if self.has_save_to:
                 save_to = kwargs.pop('save_to', None)

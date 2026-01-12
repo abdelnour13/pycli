@@ -204,23 +204,29 @@ def create_model_from_func(
     name : str,
     func : Callable[...,T],
     add_help : bool = False,
-    add_save_to : bool = False
+    add_save_to : bool = False,
+    add_from_conf : bool = False
 ) -> Type[BaseModel]:
     
     fields = {}
 
     for arg_name, arg_info in inspect.signature(func).parameters.items():
 
+        ### Ignore self & return
         if arg_name in ['self', 'return']:
             continue
-
+        
+        ### Check for special flags
         if add_help and arg_name == 'help':
             raise ValueError(f"can't have a custom flag 'help' when add_help is True.")
 
         if add_save_to and arg_name == 'save_to':
-            raise ValueError(f"can't have a custom flag 'help' when add_help is True.")
+            raise ValueError(f"can't have a custom flag 'save_to' when add_help is True.")
+        
+        if add_from_conf and arg_name == 'from_conf':
+            raise ValueError(f"can't have a custom flag 'from_conf' when add_help is True.")
 
-
+        ### Raise an error when no annotation
         if arg_info.annotation is inspect._empty:
             raise ValueError(f"No annotation is specified for parameter {arg_name}.")
         
@@ -230,9 +236,11 @@ def create_model_from_func(
 
         fields[arg_name] = (arg_info.annotation, arg_info.default)
 
+    ### --help
     if add_help:
         fields['help'] = (bool, Field(default=False, description="Displays help for the command.", aliases=["-h"]))
 
+    ### --save-to
     if add_save_to:
 
         fields['save_to'] = (
@@ -242,6 +250,18 @@ def create_model_from_func(
                 description="The path of the file to save the configuration to, created if it doesn't exist.",
                 pattern=rf"(.+)\.({'|'.join(supported_write_extensions)})"
             ),
+        )
+
+    ### from-conf
+    if add_from_conf:
+
+        fields['from_conf'] = (
+            Optional[str], 
+            Field(
+                default=None, 
+                description="The path of the file load the configuration from.",
+                pattern=rf"(.+)\.({'|'.join(supported_write_extensions)})"
+            )
         )
 
     model = create_model(name, **fields)
