@@ -3,19 +3,19 @@ import re
 import os
 from importlib import util
 from typing import Optional, List, Union
-from pydantic import Field
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
-from pycli.command import format_example
+from pycli.field import Field
+from pycli.command import format_example, format_flag
 from pycli.command_store import CommandStore, Group
 from pycli.helper_types import Predicate
 from pycli.utils import (
     args2dict, 
     unflatten_dict, 
     argname_from_fieldname,
-    get_annotation_representation
+    get_annotation_representation,
 )
 
 class Cli(CommandStore):
@@ -138,8 +138,14 @@ class Cli(CommandStore):
             arg_table.add_column(style="white")
                     
             for arg_name, arg_info in self.default_cmd.pydantic_model.model_fields.items():
+
                 type_name = Text(get_annotation_representation(arg_info.annotation))
-                arg_table.add_row(argname_from_fieldname(arg_name), type_name, arg_info.description)
+                
+                arg_table.add_row(
+                    format_flag(arg_name, arg_info), 
+                    type_name, 
+                    arg_info.description
+                )
                     
             printables.append(arg_table)
             printables.append("")
@@ -154,7 +160,7 @@ class Cli(CommandStore):
                 if len(cmd.examples) > 0:
                     printables.extend(format_example(cmd.examples[0], self.prog(), cmd.name))
 
-            return printables
+        return printables
 
     def display_help(self) -> None:
         self.console.print(*self.format(), sep="\n")
@@ -163,8 +169,8 @@ class Cli(CommandStore):
         self.console.print(f"[dim]{self.name} version {self.version}[/dim]")
 
     def default(self, 
-        version : bool = Field(description="Displays the CLI's version."), 
-        help : bool = Field(description="Displays help about the CLI."),
+        version : bool = Field(description="Displays the CLI's version.", aliases=["-v"]), 
+        help : bool = Field(description="Displays help about the CLI.", aliases=["-h"]),
     ) -> None:
         
         if version:
@@ -263,7 +269,6 @@ class Cli(CommandStore):
             )
 
         ### Check for strict flag
-
         if len(unk_args) > 0 and cmd.strict:
             self.error(unk_args[0], error_type='option', cmd=name)
             return

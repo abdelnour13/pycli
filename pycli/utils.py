@@ -1,8 +1,9 @@
 import re
 import inspect
 from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated
-from pydantic import BaseModel, create_model, Field
+from pydantic import BaseModel, create_model
 from pydantic.fields import FieldInfo
+from pycli.field import Field
 from argparse import ArgumentParser, SUPPRESS
 
 T = TypeVar('T')
@@ -128,16 +129,24 @@ def create_argparser_from_model(
 
     for field_name, field_info in flatten_model_fields(cls).items():
 
-        field_name = argname_from_fieldname(field_name)
+        arg_name = argname_from_fieldname(field_name)
 
         type_ = get_original_type_from_annotation(field_info.annotation)
 
+        arg_names = [arg_name]
+
+        if (
+            field_info.json_schema_extra is not None and 
+            "aliases" in field_info.json_schema_extra
+        ):
+            arg_names.extend(field_info.json_schema_extra["aliases"])
+
         if type_ in (tuple, list):
-            parser.add_argument(field_name, default=SUPPRESS, nargs="*")
+            parser.add_argument(*arg_names, default=SUPPRESS, nargs="*", dest=field_name)
         elif type_ == bool:
-            parser.add_argument(field_name, action='store_true')
+            parser.add_argument(*arg_names, action='store_true', dest=field_name)
         else:
-            parser.add_argument(field_name, default=SUPPRESS)
+            parser.add_argument(*arg_names, default=SUPPRESS, dest=field_name)
 
     return parser
 
@@ -216,9 +225,11 @@ def create_model_from_func(
         fields[arg_name] = (arg_info.annotation, arg_info.default)
 
     if add_help:
-        fields['help'] = (bool, Field(default=False, description="Displays help for the command."))
+        fields['help'] = (bool, Field(default=False, description="Displays help for the command.", aliases=["-h"]))
 
-    return create_model(name, **fields)
+    model = create_model(name, **fields)
+
+    return model
 
 def usage_from_model(
     model : Type[BaseModel], 

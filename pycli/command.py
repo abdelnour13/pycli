@@ -11,6 +11,7 @@ from pycli.helper_types import Command
 from pycli.utils import usage_from_model, get_annotation_representation, argname_from_fieldname, flatten_dict, flatten_model_fields
 from pycli.format import format_error
 from pydantic import ValidationError
+from pydantic.fields import FieldInfo, _Unset
 
 @dataclass(frozen=True)
 class Example:
@@ -52,6 +53,19 @@ def format_examples(examples : List[Example], prog : str, cmd : str) -> List[obj
 
     return printables
 
+def format_flag(field_name : str, field_info : FieldInfo) -> None:
+
+    aliases = [argname_from_fieldname(field_name)]
+
+    if (
+        field_info.json_schema_extra is not None and
+        field_info.json_schema_extra is not _Unset and 
+        "aliases" in field_info.json_schema_extra
+    ):
+        aliases.extend(field_info.json_schema_extra["aliases"])
+
+    return ' '.join(aliases)
+
 def format_command(cmd : 'CommandInfo', prog : str) -> List[object]:
 
     printables = []
@@ -85,11 +99,11 @@ def format_command(cmd : 'CommandInfo', prog : str) -> List[object]:
                 
         for arg_name, arg_info in flatten_model_fields(cmd.pydantic_model).items():
 
-            type_name = get_annotation_representation(arg_info.annotation)
-            type_name = Text(type_name)
+            type_name = Text(get_annotation_representation(arg_info.annotation))
+            arg_name = format_flag(arg_name, arg_info)
 
             arg_table.add_row(
-                argname_from_fieldname(arg_name), 
+                arg_name, 
                 type_name, 
                 arg_info.description
             )
