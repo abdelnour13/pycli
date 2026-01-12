@@ -15,6 +15,7 @@ class CommandStore:
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
         add_help : bool = True,
+        add_save_to : bool = True,
         strict : bool = True
     ) -> CommandInfo:
         
@@ -24,7 +25,8 @@ class CommandStore:
         pydantic_model = create_model_from_func(
             f'{name.capitalize()}Config', 
             cmd.__init__ if is_class else cmd, 
-            add_help=add_help
+            add_help=add_help,
+            add_save_to=add_save_to
         )
 
         examples = examples or []
@@ -49,7 +51,8 @@ class CommandStore:
             description=description,
             examples=examples,
             strict=strict,
-            has_help=add_help
+            has_help=add_help,
+            has_save_to=add_save_to
         )
 
     def add_command(self,
@@ -58,7 +61,8 @@ class CommandStore:
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
         add_help : bool = True,
-        strict : bool = True
+        add_save_to : bool = True,
+        strict : bool = True,
     ) -> None:
         
         name = name if name is not None else cmd.__name__
@@ -66,18 +70,19 @@ class CommandStore:
         if name in self._cmds:
             raise ValueError(f"Command {name} already exists.")
 
-        self._cmds[name] = self.create_cmd(cmd, name, description, examples, add_help, strict)
+        self._cmds[name] = self.create_cmd(cmd, name, description, examples, add_help, add_save_to, strict)
 
     def register_command(self, 
         name : Optional[str] = None,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
         add_help : bool = True,
-        strict : bool = True
+        add_save_to : bool = True,
+        strict : bool = True,
     ) -> Callable[[Command], Command]:
         
         def __wrap__(cmd : Command) -> Command:
-            self.add_command(cmd, name, description, examples, add_help, strict)
+            self.add_command(cmd, name, description, examples, add_help, add_save_to, strict)
             return cmd
         
         return __wrap__
@@ -105,10 +110,11 @@ class Group(CommandStore):
         description : Optional[str] = None, 
         examples : Optional[List[Example]] = None, 
         add_help : bool = True, 
+        add_save_to : bool = True,
         strict : bool = True
     ) -> CommandInfo:
         
         add_help = add_help if self.add_help is None else self.add_help
         strict = strict if self.strict is None else self.strict
 
-        return super().create_cmd(cmd, name, description, examples, add_help, strict)
+        return super().create_cmd(cmd, name, description, examples, add_help, add_save_to, strict)

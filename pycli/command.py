@@ -7,11 +7,13 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+from pydantic import ValidationError
 from pycli.helper_types import Command
 from pycli.utils import usage_from_model, get_annotation_representation, flatten_model_fields
 from pycli.format_utils import format_error, format_examples, format_flag
 from pycli.example import Example
-from pydantic import ValidationError
+from pycli.io import write_object
+
 
 @dataclass(frozen=True)
 class CommandInfo:
@@ -22,6 +24,7 @@ class CommandInfo:
     description : Optional[str]
     examples : List[Example]
     has_help : bool
+    has_save_to : bool
     strict : bool
 
     @property
@@ -116,6 +119,8 @@ class CommandInfo:
         if self.has_help and kwargs.get('help', False):
             self.display_help(console, prog)
             return
+        
+        save_to : Optional[str] = None
                 
         ### Check For Validation
         try:
@@ -125,9 +130,16 @@ class CommandInfo:
             if self.has_help:
                 kwargs.pop('help', None)
 
+            if self.has_save_to:
+                save_to = kwargs.pop('save_to', None)
+
         except ValidationError as e:
             self.display_validation_errors(console, e, prog)
             return
         
         ### Run Command
-        self.cmd(**kwargs)   
+        self.cmd(**kwargs) 
+
+        ### Save into config file
+        if save_to is not None:
+            write_object(save_to, kwargs)

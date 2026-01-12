@@ -1,7 +1,8 @@
 import sys
+import tempfile
 sys.path.append('.')
 from rich.console import Console
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from pycli.command_store import CommandStore
 
 ############################################# TestExecute #############################################
@@ -137,3 +138,78 @@ class TestExecute:
         
         assert cmd.cmd.call_count == 1, \
             f"Method 'cmd' should be called once but it was called {cmd.cmd.call_count} times."
+        
+    def test_save_to_provided(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+
+        with tempfile.NamedTemporaryFile("w", suffix='.json') as f:
+            
+            with patch("pycli.command.write_object") as mock_write:
+
+                cmd.execute(
+                    prog="test.py",
+                    console=Console(),
+                    arg0=5,
+                    arg1=True,
+                    save_to=f.name
+                )
+
+                assert mock_write.call_count == 1, f"write_object should be called once but it was called {mock_write.call_count} times."
+
+    def test_save_to_not_provided(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+            
+        with patch("pycli.command.write_object") as mock_write:
+
+            cmd.execute(
+                prog="test.py",
+                console=Console(),
+                arg0=5,
+                arg1=True,
+            )
+
+            assert mock_write.call_count == 0, f"write_object should not be called but it was called {mock_write.call_count} times."
+
+    def test_save_to_provided_wrong_extension(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd")
+
+        object.__setattr__(cmd, 'display_validation_errors', MagicMock())
+
+        with tempfile.NamedTemporaryFile("w", suffix='.csv') as f:
+        
+            cmd.execute(
+                prog="test.py",
+                console=Console(),
+                arg0=5,
+                arg1=True,
+                save_to=f.name
+            )
+
+            m = cmd.display_validation_errors
+
+            assert m.call_count == 1, f"write_object should be called once but it was called {m.call_count} times."
+
+    def test_save_to_provided_but_not_defined(self):
+
+        cmd_store = CommandStore()
+        cmd = cmd_store.create_cmd(command, "cmd", add_save_to=False, strict=False)
+
+        with tempfile.NamedTemporaryFile("w", suffix='.json') as f:
+            
+            with patch("pycli.command.write_object") as mock_write:
+
+                cmd.execute(
+                    prog="test.py",
+                    console=Console(),
+                    arg0=5,
+                    arg1=True,
+                    save_to=f.name
+                )
+
+                assert mock_write.call_count == 0, f"write_object should not be called but it was called {mock_write.call_count} times."

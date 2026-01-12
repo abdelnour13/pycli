@@ -3,8 +3,9 @@ import inspect
 from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated
 from pydantic import BaseModel, create_model
 from pydantic.fields import FieldInfo
-from pycli.field import Field
 from argparse import ArgumentParser, SUPPRESS
+from pycli.field import Field
+from pycli.io import supported_write_extensions
 
 T = TypeVar('T')
 
@@ -202,7 +203,8 @@ def print_result(fn):
 def create_model_from_func(
     name : str,
     func : Callable[...,T],
-    add_help : bool = False
+    add_help : bool = False,
+    add_save_to : bool = False
 ) -> Type[BaseModel]:
     
     fields = {}
@@ -215,6 +217,10 @@ def create_model_from_func(
         if add_help and arg_name == 'help':
             raise ValueError(f"can't have a custom flag 'help' when add_help is True.")
 
+        if add_save_to and arg_name == 'save_to':
+            raise ValueError(f"can't have a custom flag 'help' when add_help is True.")
+
+
         if arg_info.annotation is inspect._empty:
             raise ValueError(f"No annotation is specified for parameter {arg_name}.")
         
@@ -226,6 +232,17 @@ def create_model_from_func(
 
     if add_help:
         fields['help'] = (bool, Field(default=False, description="Displays help for the command.", aliases=["-h"]))
+
+    if add_save_to:
+
+        fields['save_to'] = (
+            Optional[str], 
+            Field(
+                default=None, 
+                description="The path of the file to save the configuration to, created if it doesn't exist.",
+                pattern=rf"(.+)\.({'|'.join(supported_write_extensions)})"
+            ),
+        )
 
     model = create_model(name, **fields)
 

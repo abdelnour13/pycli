@@ -222,6 +222,19 @@ class TestCreateModelFromFunc:
         instance = model(arg0=1, arg2=3)
         assert instance.help is False, "'help' default value should be False"
 
+    @pytest.mark.parametrize(
+        "f",
+        [func0]
+    )
+    def test_add_save_to_field(self, f: Callable[..., Any]) -> None:
+        # Check that save_to field is added
+        model = create_model_from_func('Config', f, add_save_to=True)
+        assert 'save_to' in model.model_fields, "'save_to' field not added when add_save_to=True"
+        assert model.model_fields['save_to'].annotation == Optional[str], "'save_to' field type is not Optional[str]"
+        # Check default value of save_to
+        instance = model(arg0=1, arg2=3)
+        assert instance.save_to is None, "'save_to' default value should be False"
+
 
 ######################### TestUnfluttenDict #########################
 
