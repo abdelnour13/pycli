@@ -1,9 +1,36 @@
 import sys
 from typing import Union, List, Optional
 from pydantic import ValidationError
+from pydantic.fields import FieldInfo, _Unset
 from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
+from pycli.example import Example
+from pycli.utils import argname_from_fieldname
+
+def format_examples(examples : List[Example], prog : str, cmd : str) -> List[object]:
+
+    printables = []
+
+    printables.append("[bold green]EXAMPLES[/bold green]\n")
+    
+    for example in examples:
+        printables.extend(example.format(prog, cmd))
+
+    return printables
+
+def format_flag(field_name : str, field_info : FieldInfo) -> None:
+
+    aliases = [argname_from_fieldname(field_name)]
+
+    if (
+        field_info.json_schema_extra is not None and
+        field_info.json_schema_extra is not _Unset and 
+        "aliases" in field_info.json_schema_extra
+    ):
+        aliases.extend(field_info.json_schema_extra["aliases"])
+
+    return ' '.join(aliases)
 
 def format_error(
     error: Union[ValidationError, Exception],

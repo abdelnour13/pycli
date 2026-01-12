@@ -8,13 +8,12 @@ from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
 from pycli.field import Field
-from pycli.command import format_example, format_flag
+from pycli.command import format_flag
 from pycli.command_store import CommandStore, Group
 from pycli.helper_types import Predicate
 from pycli.utils import (
     args2dict, 
     unflatten_dict, 
-    argname_from_fieldname,
     get_annotation_representation,
 )
 
@@ -158,7 +157,7 @@ class Cli(CommandStore):
             for cmd in self._cmds.values():
 
                 if len(cmd.examples) > 0:
-                    printables.extend(format_example(cmd.examples[0], self.prog(), cmd.name))
+                    printables.extend(cmd.examples[0].format(self.prog(), cmd.name))
 
         return printables
 
