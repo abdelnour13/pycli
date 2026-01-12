@@ -2,13 +2,13 @@ import sys
 import re
 import os
 from importlib import util
-from typing import Optional, List, Union
+from typing import Optional, List, Union, Tuple, Dict, Any
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
 from pycli.field import Field
-from pycli.command import format_flag
+from pycli.command import format_flag, CommandInfo
 from pycli.command_store import CommandStore, Group
 from pycli.helper_types import Predicate
 from pycli.utils import (
@@ -16,6 +16,7 @@ from pycli.utils import (
     unflatten_dict, 
     get_annotation_representation,
 )
+
 
 class Cli(CommandStore):
 
@@ -219,60 +220,61 @@ class Cli(CommandStore):
             border_style="red",
             padding=(1, 2)
         ))
+
+        # Exit
+        sys.exit(0)
+
+    def _resolve_command(self, 
+        name : Optional[str] = None, 
+        argv : Optional[List[str]] = None
+    ) -> Tuple[str, List[str], CommandInfo]:
+        
+        argv = argv if argv is not None else sys.argv
+        self.__args = argv
+        argv = argv[1:] # Ignore prog name
+
+        # Get command name
+        if name is None:
+            name = argv[0]
+            argv = argv[1:]
+
+        # Get the command to run
+        if name not in self._cmds:
+            return name, argv, self.default_cmd
+        
+        return name, argv, self.get_command(name)
     
+    def _handle_unk_command(self, 
+        name : str,
+        argv : List[str],
+        cmd : CommandInfo
+    ) -> Dict[str, Any]:
+        
+        cmd_name = None if cmd is self.default_cmd else cmd.name
+        error_type = None if cmd is self.default_cmd else "option"
+        cmd_args = [name, *argv] if cmd is self.default_cmd else argv
+        
+        args_dict, unk_args = args2dict(
+            cls=cmd.pydantic_model,
+            args=cmd_args,
+            return_unknown_args=True
+        )
+
+        if (
+            len(unk_args) > 0 and 
+            cmd.strict
+        ):
+            self.error(unk_args[0], error_type=error_type, cmd=cmd_name)
+
+        return unflatten_dict(args_dict)
+            
     def run(self, 
         name : Optional[str] = None,
         argv : Optional[List[str]] = None
     ) -> None:
 
-        if argv is None:
-            argv = sys.argv
-
-        self.__args = argv
-        args = argv[1:] # Ignore prog name
-
-        if name is None:
-            name = args[0]  # Command
-            args = args[1:] # Rest of arguments
-
-        cmd = None
-
-        ### If the first argument is not a valid command name
-        ### check if the user is trying to call the default command
-        if name not in self._cmds:
-
-            default_cmd = self.default_cmd
-
-            args_dict, unk_args = args2dict(
-                cls=default_cmd.pydantic_model,
-                args=[name, *args],
-                return_unknown_args=True
-            )
-
-            if len(unk_args) > 0 and unk_args[0] == name:
-                self.error(unk_args[0])
-                return
-
-            cmd = default_cmd
-            name = None
-        
-        ### Else command exist
-        else:
-
-            cmd = self.get_command(name)
-
-            args_dict, unk_args = args2dict(
-                cls=cmd.pydantic_model,
-                args=args,
-                return_unknown_args=True
-            )
-
-        ### Check for strict flag
-        if len(unk_args) > 0 and cmd.strict:
-            self.error(unk_args[0], error_type='option', cmd=name)
-            return
-
-        args_dict = unflatten_dict(args_dict)        
+        name, argv, cmd = self._resolve_command(name, argv)  
+        args_dict = self._handle_unk_command(name, argv, cmd)     
 
         ### Execute The Command
         cmd.execute(
