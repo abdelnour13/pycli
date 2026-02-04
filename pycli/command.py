@@ -116,28 +116,31 @@ class CommandInfo:
         **kwargs : Any,
     ) -> None:
         
-        ### Check For Help Flag
-        if self.has_help and kwargs.get('help', False):
-            self.display_help(console, prog)
-            return
-        
+        help : bool = kwargs.get('help', False)
         from_conf : Optional[str] = kwargs.get('from_conf', None)
+        save_to : Optional[str] = kwargs.get('save_to', None) 
+        
+        ### Check For Help Flag
+        if self.has_help and help:
+            self.display_help(console, prog)
+            return 
         
         if self.has_from_conf and from_conf is not None:
             kwargs = read_object(from_conf)
-        
-        save_to : Optional[str] = None  
 
         ### Check For Validation
         try:
 
             kwargs = dict(self.pydantic_model(**kwargs))
 
-            kwargs.pop('help', None)
-            kwargs.pop('from_conf', None)
+            if self.has_help:
+                kwargs.pop('help', None)
 
             if self.has_save_to:
-                save_to = kwargs.pop('save_to', None)
+                kwargs.pop('save_to', None)
+
+            if self.has_from_conf:
+                kwargs.pop('from_conf', None)
 
         except ValidationError as e:
             self.display_validation_errors(console, e, prog)
@@ -147,5 +150,5 @@ class CommandInfo:
         self.cmd(**kwargs) 
 
         ### Save into config file
-        if save_to is not None:
+        if save_to is not None and self.has_save_to:
             write_object(save_to, kwargs)
