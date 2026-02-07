@@ -191,15 +191,6 @@ def unflatten_dict(arg : Dict[str, Any]) -> Dict[str, Any]:
 
     return unflattened
 
-def print_result(fn):
-
-    def __wrap__(*args, **kwargs):
-        r = fn(*args, **kwargs)
-        print(r.model_fields)
-        return r
-    
-    return __wrap__
-
 def create_model_from_func(
     name : str,
     func : Callable[...,T],
@@ -221,10 +212,10 @@ def create_model_from_func(
             raise ValueError(f"can't have a custom flag 'help' when add_help is True.")
 
         if add_save_to and arg_name == 'save_to':
-            raise ValueError(f"can't have a custom flag 'save_to' when add_help is True.")
+            raise ValueError(f"can't have a custom flag 'save_to' when add_save_to is True.")
         
         if add_from_conf and arg_name == 'from_conf':
-            raise ValueError(f"can't have a custom flag 'from_conf' when add_help is True.")
+            raise ValueError(f"can't have a custom flag 'from_conf' when add_from_conf is True.")
 
         ### Raise an error when no annotation
         if arg_info.annotation is inspect._empty:
