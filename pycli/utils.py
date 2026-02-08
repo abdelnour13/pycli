@@ -5,7 +5,7 @@ from pydantic import BaseModel, create_model
 from pydantic.fields import FieldInfo
 from argparse import ArgumentParser, SUPPRESS
 from pycli.field import Field
-from pycli.io import supported_write_extensions
+from pycli.io import supported_write_extensions, supported_read_extensions
 
 T = TypeVar('T')
 
@@ -262,7 +262,7 @@ def create_model_from_func(
             Field(
                 default=None, 
                 description="The path of the file load the configuration from.",
-                pattern=rf"(.+)\.({'|'.join(supported_write_extensions)})"
+                pattern=rf"(.+)\.({'|'.join(supported_read_extensions)})"
             )
         )
 
