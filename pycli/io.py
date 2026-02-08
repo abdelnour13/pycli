@@ -1,6 +1,7 @@
 import json
 import yaml
 import os
+import tomllib
 from typing import Dict, Any, TypeAlias, Callable
 
 ObjectWriter : TypeAlias = Callable[[str, Dict[str, Any]],None]
@@ -51,6 +52,11 @@ def yaml_read(filename : str) -> Dict[str, Any]:
 
     return r
 
+def toml_read(filename : str) -> None:
+    
+    with open(filename, 'w') as f:
+        tomllib.load(f)
+
 ############################################
 ################# Register #################
 ############################################
@@ -62,6 +68,7 @@ __writer_registry['yml']  = yaml_write
 __reader_registry['json'] = json_read
 __reader_registry['yaml'] = yaml_read
 __reader_registry['yml']  = yaml_read
+__reader_registry['toml'] = toml_read
 
 supported_write_extensions = list(__writer_registry.keys())
 supported_read_extensions  = list(__reader_registry.keys())
