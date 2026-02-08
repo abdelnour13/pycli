@@ -77,7 +77,7 @@ class CommandInfo:
             arg_table.add_column(style="yellow")
             arg_table.add_column(style="white")
                     
-            for arg_name, arg_info in flatten_model_fields(self.pydantic_model).items():
+            for arg_name, arg_info in self.pydantic_model.model_fields.items():
 
                 type_name = Text(get_annotation_representation(arg_info.annotation))
                 arg_name = format_flag(arg_name, arg_info)

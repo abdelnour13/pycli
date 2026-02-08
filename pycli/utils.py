@@ -87,8 +87,20 @@ def flatten_dict(
             out_[field_name] = field_value
 
     return out_
+
+def get_model_representation(type_ : Type[BaseModel]) -> str:
+
+    fields = [
+        f'{field} : {get_annotation_representation(field_info.annotation)}'
+        for field, field_info in type_.model_fields.items()
+    ]
+
+    return f'{type_.__name__} {{ {', '.join(fields)} }}'    
     
 def get_annotation_representation(type_ : Type) -> str:
+
+    if inspect.isclass(type_) and issubclass(type_, BaseModel):
+        return get_model_representation(type_)
 
     if get_origin(type_) == Annotated:
         type_ = get_args(type_)[0]
@@ -128,10 +140,9 @@ def create_argparser_from_model(
     if parser is None:
         parser = ArgumentParser(add_help=False)
 
-    for field_name, field_info in flatten_model_fields(cls).items():
+    for field_name, field_info in cls.model_fields.items():
 
         arg_name = argname_from_fieldname(field_name)
-
         type_ = get_original_type_from_annotation(field_info.annotation)
 
         arg_names = [arg_name]
@@ -269,7 +280,7 @@ def usage_from_model(
     if repr is None:
         repr = [f"python3 {prog}", cmd_name]
 
-    for field_name, field_info in flatten_model_fields(model).items():
+    for field_name, field_info in model.model_fields.items():
 
         field_name = argname_from_fieldname(field_name)
 

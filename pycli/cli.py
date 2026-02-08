@@ -27,7 +27,6 @@ class Request:
     cmd  : Optional[CommandInfo] = None
     args_dict : Optional[Dict[str, Any]] = None
 
-
 class Cli(CommandStore):
 
     def __init__(self, 
@@ -163,7 +162,7 @@ class Cli(CommandStore):
 
         return printables
     
-    def prog():
+    def prog(self):
         return os.path.basename(sys.argv[0])
 
     def display_help(self) -> None:
@@ -229,6 +228,10 @@ class Cli(CommandStore):
         req.argv = req.argv if req.argv is not None else sys.argv
         req.prog = req.argv[0]
         req.argv = req.argv[1:] # Ignore program name
+
+        if len(req.argv) == 0:
+            print("No command or flag specified")
+            yield False
 
         # Get command name
         if req.name is None:

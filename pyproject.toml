@@ -23,6 +23,7 @@ classifiers = [
 dependencies = [
     "rich >= 13.9.4",
     "pydantic >= 2.10.6",
+    "yaml >= 6.0.3"
 ]
 
 [project.urls]
@@ -30,4 +31,4 @@ Homepage = "https://github.com/abdelnour13/pycli"
 
 [tool.setuptools.packages.find]
 include = ["pycli*"]
-exclude = ["images*","capture_output*"]
+exclude = ["images*","capture_output*","examples*"]

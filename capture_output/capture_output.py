@@ -1,4 +1,3 @@
-import argparse
 import tempfile
 import subprocess
 import numpy as np
@@ -8,23 +7,18 @@ from ansi2html import Ansi2HTMLConverter
 from jinja2 import FileSystemLoader, Environment
 from html2image import Html2Image
 
-def main():
+def generate(
+    command : str,
+    output  : str,
+    cols    : int = 100
+) -> None:
 
     HTML_OUTPUT_FILE = "output.html"
-
-    ### Parse arguments
-    parser = argparse.ArgumentParser()
-
-    parser.add_argument("-c", type=str, required=True)
-    parser.add_argument("-o", type=str, required=False, default="screenshot.png")
-    parser.add_argument("--cols", type=int, required=False, default=100)
-
-    args = dict(**vars(parser.parse_args()))
 
     ### Execute command & capture ANSI ouput
     with tempfile.NamedTemporaryFile(mode="w") as f:
 
-        cmd = ' '.join(["script", "-q", "-c", f'"stty cols {args['cols']};{args['c']}"', f.name])
+        cmd = ' '.join(["script", "-q", "-c", f'"stty cols {cols};{command}"', f.name])
         
         subprocess.run(
             cmd,
@@ -53,7 +47,7 @@ def main():
     lines = [
         '{% extends "template.html" %}',
         '{% block content %}',
-        f'$ {args["c"]}',
+        f'$ {command}',
         converted,
         '{% endblock %}'
     ]
@@ -68,7 +62,7 @@ def main():
         f.write(template.render())
 
     ### Take screenshot
-    filename = os.path.basename(args['o'])
+    filename = os.path.basename(output)
     h2i = Html2Image()
     h2i.screenshot(html_file=HTML_OUTPUT_FILE, save_as=filename)
 
@@ -89,8 +83,64 @@ def main():
 
     img.save(filename)
 
-    os.rename(filename, args['o'])
+    os.rename(filename, output)
     os.remove(HTML_OUTPUT_FILE)
+
+def main():
+
+    ### CLI-help
+    generate(
+        command=f"python3 {os.path.join('examples', 'basic', 'main.py')} --help",
+        output=os.path.join('images','cli_help.png'),
+    )
+
+    ### Command-help
+    generate(
+        command=f"python3 {os.path.join('examples', 'basic', 'main.py')} stats --help",
+        output=os.path.join('images','command_help.png'),
+    )
+
+    ### CLI-version
+    generate(
+        command=f"python3 {os.path.join('examples', 'basic', 'main.py')} --version",
+        output=os.path.join('images','cli_version.png'),
+    )
+
+    ### Unknown command
+    generate(
+        command=f"python3 {os.path.join('examples', 'basic', 'main.py')} unknown",
+        output=os.path.join('images','unk_command.png'),
+    )
+
+    ### Unknown flag
+    generate(
+        command=f"python3 {os.path.join('examples', 'basic', 'main.py')} --unknown",
+        output=os.path.join('images','unk_flag.png'),
+    )
+
+    ### Validation Errors
+    generate(
+        command=f"python3 {os.path.join('examples', 'basic', 'main.py')} stats",
+        output=os.path.join('images','validation_error.png'),
+    )
+
+    ### CLI-Examples
+    generate(
+        command=f"python3 {os.path.join('examples', 'examples', 'main.py')} --help",
+        output=os.path.join('images','cli_examples.png'),
+    )
+
+    ### Command-Examples
+    generate(
+        command=f"python3 {os.path.join('examples', 'examples', 'main.py')} stats --help",
+        output=os.path.join('images','command_examples.png'),
+    )
+
+    ### Nested-HELP
+    generate(
+        command=f"python3 {os.path.join('examples', 'nested', 'main.py')} train --help",
+        output=os.path.join('images','nested_cmd_help.png'),
+    )
 
 if __name__ == '__main__':
     main()
