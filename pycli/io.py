@@ -52,10 +52,12 @@ def yaml_read(filename : str) -> Dict[str, Any]:
 
     return r
 
-def toml_read(filename : str) -> None:
+def toml_read(filename : str) -> Dict[str, Any]:
     
-    with open(filename, 'w') as f:
-        tomllib.load(f)
+    with open(filename, 'rb') as f:
+        r = tomllib.load(f)
+
+    return r
 
 ############################################
 ################# Register #################
