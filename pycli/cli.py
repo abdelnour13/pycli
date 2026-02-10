@@ -40,7 +40,15 @@ class Cli(CommandStore):
         self.description = description
         self.version = version
 
-        self.default_cmd = self.create_cmd(self.default, "default", add_help=False, strict=True)
+        self.default_cmd = self.create_cmd(
+            self.default, 
+            "default", 
+            add_help=False, 
+            strict=True,
+            add_save_to=False,
+            add_from_conf=False
+        )
+
         self.console = Console()
 
     def _get_files(self,
@@ -116,8 +124,8 @@ class Cli(CommandStore):
             
             printables.append("[bold green]COMMANDS[/bold green]\n")
 
-            cmd_table = Table(show_header=False, box=None, padding=(0, 2))
-            cmd_table.add_column(style="cyan", width=50)
+            cmd_table = Table(show_header=False, box=None, padding=(1, 2))
+            cmd_table.add_column(style="cyan", width=70)
             cmd_table.add_column(style="white")
 
             for cmd_name, cmd_info in self._cmds.items():
