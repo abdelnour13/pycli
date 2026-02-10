@@ -124,7 +124,7 @@ class Cli(CommandStore):
             
             printables.append("[bold green]COMMANDS[/bold green]\n")
 
-            cmd_table = Table(show_header=False, box=None, padding=(1, 2))
+            cmd_table = Table(show_header=False, box=None, padding=(0, 2))
             cmd_table.add_column(style="cyan", width=70)
             cmd_table.add_column(style="white")
 

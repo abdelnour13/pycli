@@ -1,8 +1,9 @@
 import inspect
-from typing import Optional, Dict, List, Callable
+from typing import Optional, Dict, List, Callable, Type
+from pydantic import BaseModel
 from pycli.command import CommandInfo, Example
 from pycli.helper_types import Command
-from pycli.utils import create_model_from_func
+from pycli.utils import create_model_from_func, update_model
 
 class CommandStore:
 
@@ -14,6 +15,7 @@ class CommandStore:
         name : str,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
+        model : Optional[Type[BaseModel]] = None,
         add_help : bool = True,
         add_save_to : bool = True,
         add_from_conf : bool = True,
@@ -29,7 +31,7 @@ class CommandStore:
             add_help=add_help,
             add_save_to=add_save_to,
             add_from_conf=add_from_conf
-        )
+        ) if model is None else update_model(model,add_help=add_help,add_save_to=add_save_to,add_from_conf=add_from_conf)
 
         examples = examples or []
 
@@ -63,6 +65,7 @@ class CommandStore:
         name : Optional[str] = None,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
+        model : Optional[Type[BaseModel]] = None,
         add_help : bool = True,
         add_save_to : bool = True,
         add_from_conf : bool = True,
@@ -79,6 +82,7 @@ class CommandStore:
             name, 
             description, 
             examples, 
+            model,
             add_help, 
             add_save_to, 
             add_from_conf, 
@@ -89,6 +93,7 @@ class CommandStore:
         name : Optional[str] = None,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
+        model : Optional[Type[BaseModel]] = None,
         add_help : bool = True,
         add_save_to : bool = True,
         add_from_conf : bool = True,
@@ -102,6 +107,7 @@ class CommandStore:
                 name, 
                 description, 
                 examples, 
+                model,
                 add_help, 
                 add_save_to, 
                 add_from_conf,

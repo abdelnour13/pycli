@@ -131,7 +131,7 @@ class CommandInfo:
         ### Check For Validation
         try:
 
-            kwargs = dict(self.pydantic_model(**kwargs))
+            kwargs = self.pydantic_model(**kwargs).model_dump()
 
             if self.has_help:
                 kwargs.pop('help', None)

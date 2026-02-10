@@ -270,6 +270,47 @@ def create_model_from_func(
 
     return model
 
+def update_model(
+    model : Type[BaseModel],
+    add_help : bool = True,
+    add_save_to : bool = True,
+    add_from_conf : bool = True
+) -> Type[BaseModel]:
+    
+    fields = {}
+    
+    ### --help
+    if add_help:
+        fields['help'] = (bool, Field(default=False, description="Displays help for the command.", aliases=["-h"]))
+
+    ### --save-to
+    if add_save_to:
+
+        fields['save_to'] = (
+            Optional[str], 
+            Field(
+                default=None, 
+                description="The path of the file to save the configuration to, created if it doesn't exist.",
+                pattern=rf"(.+)\.({'|'.join(supported_write_extensions)})"
+            ),
+        )
+
+    ### from-conf
+    if add_from_conf:
+
+        fields['from_conf'] = (
+            Optional[str], 
+            Field(
+                default=None, 
+                description="The path of the file load the configuration from.",
+                pattern=rf"(.+)\.({'|'.join(supported_read_extensions)})"
+            )
+        )
+
+    model = create_model(model.__name__, **fields, __base__=model)
+
+    return model
+
 def usage_from_model(
     model : Type[BaseModel], 
     cmd_name : str,
