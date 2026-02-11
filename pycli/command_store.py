@@ -1,9 +1,10 @@
 import inspect
 from typing import Optional, Dict, List, Callable, Type
 from pydantic import BaseModel
-from pycli.command import CommandInfo, Example
+from pycli.command import CommandInfo, Example, Model
 from pycli.helper_types import Command
 from pycli.utils import create_model_from_func, update_model
+from dataclasses import dataclass
 
 class CommandStore:
 
@@ -15,7 +16,7 @@ class CommandStore:
         name : str,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
-        model : Optional[Type[BaseModel]] = None,
+        model : Optional[Model] = None,
         add_help : bool = True,
         add_save_to : bool = True,
         add_from_conf : bool = True,
@@ -25,13 +26,29 @@ class CommandStore:
         is_class = inspect.isclass(cmd)
                 
         ### Create Model
-        pydantic_model = create_model_from_func(
-            f'{name.capitalize()}Config', 
-            cmd.__init__ if is_class else cmd, 
-            add_help=add_help,
-            add_save_to=add_save_to,
-            add_from_conf=add_from_conf
-        ) if model is None else update_model(model,add_help=add_help,add_save_to=add_save_to,add_from_conf=add_from_conf)
+
+        if model is None:
+
+            spread = True
+
+            pydantic_model = create_model_from_func(
+                f'{name.capitalize()}Config', 
+                cmd.__init__ if is_class else cmd, 
+                add_help=add_help,
+                add_save_to=add_save_to,
+                add_from_conf=add_from_conf
+            )
+
+        else:
+
+            spread = model.spread
+
+            pydantic_model = update_model(
+                model.pydantic_model,
+                add_help=add_help,
+                add_save_to=add_save_to,
+                add_from_conf=add_from_conf
+            )
 
         examples = examples or []
 
@@ -51,7 +68,7 @@ class CommandStore:
         return CommandInfo(
             name=name,
             cmd=cmd,
-            pydantic_model=pydantic_model,
+            model=Model(pydantic_model, spread=spread),
             description=description,
             examples=examples,
             strict=strict,
@@ -65,7 +82,7 @@ class CommandStore:
         name : Optional[str] = None,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
-        model : Optional[Type[BaseModel]] = None,
+        model : Optional[Model] = None,
         add_help : bool = True,
         add_save_to : bool = True,
         add_from_conf : bool = True,
@@ -93,7 +110,7 @@ class CommandStore:
         name : Optional[str] = None,
         description : Optional[str] = None,
         examples : Optional[List[Example]] = None,
-        model : Optional[Type[BaseModel]] = None,
+        model : Optional[Model] = None,
         add_help : bool = True,
         add_save_to : bool = True,
         add_from_conf : bool = True,

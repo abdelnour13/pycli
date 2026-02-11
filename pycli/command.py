@@ -14,13 +14,17 @@ from pycli.format_utils import format_error, format_examples, format_flag
 from pycli.example import Example
 from pycli.io import write_object, read_object
 
+@dataclass
+class Model:
+    pydantic_model : Type[BaseModel]
+    spread : bool = True
 
 @dataclass(frozen=True)
 class CommandInfo:
     name : str
     description : Optional[str]
     cmd : Command
-    pydantic_model : Type[BaseModel]
+    model : Model
     description : Optional[str]
     examples : List[Example]
     has_help : bool
@@ -29,10 +33,14 @@ class CommandInfo:
     strict : bool
 
     @property
+    def pydantic_model(self) -> Type[BaseModel]:
+        return self.model.pydantic_model
+
+    @property
     def usage(self) -> List[str]:
 
         return usage_from_model(
-            self.pydantic_model, 
+            self.model.pydantic_model, 
             self.name, 
             os.path.basename(sys.argv[0])
         )
@@ -67,7 +75,7 @@ class CommandInfo:
         printables.append("")
 
         ### Arguments
-        if len(self.pydantic_model.model_fields) > 0:
+        if len(self.model.pydantic_model.model_fields) > 0:
             
             printables.append("[bold green]ARGUMENTS[/bold green]\n")
 
@@ -77,7 +85,7 @@ class CommandInfo:
             arg_table.add_column(style="yellow")
             arg_table.add_column(style="white")
                     
-            for arg_name, arg_info in self.pydantic_model.model_fields.items():
+            for arg_name, arg_info in self.model.pydantic_model.model_fields.items():
 
                 type_name = Text(get_annotation_representation(arg_info.annotation))
                 arg_name = format_flag(arg_name, arg_info)
@@ -131,7 +139,8 @@ class CommandInfo:
         ### Check For Validation
         try:
 
-            kwargs = self.pydantic_model(**kwargs).model_dump()
+            instance = self.model.pydantic_model(**kwargs)
+            kwargs = instance.model_dump()
 
             if self.has_help:
                 kwargs.pop('help', None)
@@ -147,7 +156,10 @@ class CommandInfo:
             return
         
         ### Run Command
-        self.cmd(**kwargs) 
+        if self.model.spread:
+            self.cmd(**kwargs) 
+        else:
+            self.cmd(instance)
 
         ### Save into config file
         if save_to is not None and self.has_save_to:
