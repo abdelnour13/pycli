@@ -41,13 +41,14 @@ def format_string(
     string : str,
     prefix : str = "",
     style : Union[str, Style] = "", 
+    postfix : str = "",
     chunk_size : int = 100
 ) -> List[object]:
 
     printables = []
 
     for chunk in chunkify_string(string, chunk_size=chunk_size):
-        printables.append(Text(f"{prefix}{chunk}", style=style))
+        printables.append(Text(f"{prefix}{chunk}{postfix}", style=style))
 
     return printables
 

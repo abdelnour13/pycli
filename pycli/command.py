@@ -10,7 +10,7 @@ from rich.text import Text
 from pydantic import ValidationError
 from pycli.helper_types import Command
 from pycli.utils import usage_from_model, get_annotation_representation, chunkify_string
-from pycli.format_utils import format_error, format_examples, format_flag
+from pycli.format_utils import format_error, format_examples, format_flag, format_usage, format_string
 from pycli.example import Example
 from pycli.io import write_object, read_object
 
@@ -76,6 +76,13 @@ class CommandInfo:
         header = Text()
         header.append(self.name, style="bold cyan")
 
+        if self.description is not None:
+
+            header.append("\n\n")
+            
+            for obj in format_string(self.description, "", style="yellow", postfix="\n"):
+                header.append(obj)
+
         # if self.description is not None:
         #    header.append(f"\n{self.description}", style="yellow")
             
@@ -84,8 +91,8 @@ class CommandInfo:
         printables.append(header)
 
         ### Usage
-        printables.append("[bold green]USAGE[/bold green]")
-        printables.append(*self.format_usage())
+        printables.append("[bold green]USAGE[/bold green]\n")
+        printables.extend(self.format_usage())
         printables.append("")
 
         ### Arguments
