@@ -1,10 +1,10 @@
 import re
 import inspect
-from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated
+from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated, Iterable, Any, Generator
 from pydantic import BaseModel, create_model
 from pydantic.fields import FieldInfo
 from argparse import ArgumentParser, SUPPRESS
-from pycli.field import Field
+from pycli.field import Field, _Unset, ALIASES_KEY
 from pycli.io import supported_write_extensions, supported_read_extensions
 
 T = TypeVar('T')
@@ -149,9 +149,11 @@ def create_argparser_from_model(
 
         if (
             field_info.json_schema_extra is not None and 
-            "aliases" in field_info.json_schema_extra
+            ALIASES_KEY in field_info.json_schema_extra and
+            field_info.json_schema_extra[ALIASES_KEY] is not _Unset and 
+            field_info.json_schema_extra[ALIASES_KEY] is not None
         ):
-            arg_names.extend(field_info.json_schema_extra["aliases"])
+            arg_names.extend(field_info.json_schema_extra[ALIASES_KEY])
 
         if type_ in (tuple, list):
             parser.add_argument(*arg_names, default=SUPPRESS, nargs="*", dest=field_name)
@@ -340,3 +342,21 @@ def usage_from_model(
 
 
     return repr
+
+def chunkify_string(arg : str, chunk_size : int) -> Generator[Any, None, None]:
+
+    chunk = []
+    chunk_len = 0
+
+    for value in arg.split(sep=' '):
+
+        chunk.append(value)
+        chunk_len += len(value)
+
+        if chunk_len >= chunk_size:
+            yield ' '.join(chunk)
+            chunk.clear()
+            chunk_len = 0
+
+    if chunk_len > 0:
+        yield ' '.join(chunk)

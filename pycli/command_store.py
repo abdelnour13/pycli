@@ -1,10 +1,8 @@
 import inspect
-from typing import Optional, Dict, List, Callable, Type
-from pydantic import BaseModel
+from typing import Optional, Dict, List, Callable
 from pycli.command import CommandInfo, Example, Model
 from pycli.helper_types import Command
 from pycli.utils import create_model_from_func, update_model
-from dataclasses import dataclass
 
 class CommandStore:
 

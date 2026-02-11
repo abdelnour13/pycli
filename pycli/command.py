@@ -9,7 +9,7 @@ from rich.table import Table
 from rich.text import Text
 from pydantic import ValidationError
 from pycli.helper_types import Command
-from pycli.utils import usage_from_model, get_annotation_representation, flatten_model_fields
+from pycli.utils import usage_from_model, get_annotation_representation, chunkify_string
 from pycli.format_utils import format_error, format_examples, format_flag
 from pycli.example import Example
 from pycli.io import write_object, read_object
@@ -45,14 +45,28 @@ class CommandInfo:
             os.path.basename(sys.argv[0])
         )
     
-    def format_usage(self) -> str:
+    def format_usage(self) -> List[object]:
 
-        repr = self.usage[:2]
+        printables = []
+        prev = None
 
-        for part in self.usage[2:]:
-            repr.append(f"[bold]{part}[/bold]")
+        for i,chunk in enumerate(chunkify_string(' '.join(self.usage), 100)):
 
-        return f"  [cyan]{' '.join(repr)}[/cyan]"
+            if prev is not None:
+
+                if i == 1:
+                    printables.append(Text(" " * 2 + f"{prev} \\", style="cyan"))
+                else:
+                    printables.append(Text(" " * 6 + f"{prev} \\", style="cyan"))
+
+            prev = chunk
+
+        if i == 0:
+            printables.append(Text(" " * 2 + f"  {prev} ", style="cyan"))
+        else:
+            printables.append(Text(" " * 6 + f"{prev}", style="cyan"))
+
+        return printables
     
     def format_command(self, prog : str) -> List[object]:
 
@@ -62,8 +76,8 @@ class CommandInfo:
         header = Text()
         header.append(self.name, style="bold cyan")
 
-        if self.description is not None:
-            header.append(f"\n{self.description}", style="yellow")
+        # if self.description is not None:
+        #    header.append(f"\n{self.description}", style="yellow")
             
         header = Panel(header, border_style="cyan", padding=(1, 2))
 
@@ -71,7 +85,7 @@ class CommandInfo:
 
         ### Usage
         printables.append("[bold green]USAGE[/bold green]")
-        printables.append(self.format_usage())
+        printables.append(*self.format_usage())
         printables.append("")
 
         ### Arguments

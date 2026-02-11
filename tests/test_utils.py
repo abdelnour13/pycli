@@ -14,7 +14,7 @@ from pycli.utils import (
     usage_from_model,
     flatten_dict
 )
-from pycli.parsable import toml_parser
+from pycli.parsers import toml_parser
 
 ########################## TestAnntationTools ##########################
 

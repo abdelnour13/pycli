@@ -13,11 +13,8 @@ from pycli.command_store import CommandStore, Group
 from pycli.helper_types import Predicate
 from itertools import chain
 from dataclasses import dataclass
-from pycli.utils import (
-    args2dict, 
-    unflatten_dict, 
-    get_annotation_representation,
-)
+from pycli.format_utils import format_string, format_usage
+from pycli.utils import args2dict, unflatten_dict, get_annotation_representation, chunkify_string
 
 @dataclass
 class Request:
@@ -114,7 +111,11 @@ class Cli(CommandStore):
             header.append(f" v{self.version}", style="dim")
 
         if self.description:
-            header.append(f"\n{self.description}", style="yellow")
+
+            header.append("\n")
+
+            for chunk in chunkify_string(self.description, 88):
+                header.append(Text(chunk, style="yellow"))
         
         printables.append(Panel(header, border_style="cyan", padding=(1, 2)))
         printables.append("")
@@ -124,16 +125,14 @@ class Cli(CommandStore):
             
             printables.append("[bold green]COMMANDS[/bold green]\n")
 
-            cmd_table = Table(show_header=False, box=None, padding=(0, 2))
-            cmd_table.add_column(style="cyan", width=70)
-            cmd_table.add_column(style="white")
-
             for cmd_name, cmd_info in self._cmds.items():
-                cmd_table.add_row(' '.join(cmd_info.usage[1:]), cmd_info.description)
-                
-            printables.append(cmd_table)
-            printables.append("")
+                    
+                if cmd_info.description is not None:
+                    printables.extend(format_string(cmd_info.description, "  # ", "dim"))
 
+                printables.extend(format_usage(' '.join(cmd_info.usage[1:])))
+                printables.append("")
+                
         ### Flags
         if len(self.default_cmd.pydantic_model.model_fields) > 0:
 
@@ -167,6 +166,7 @@ class Cli(CommandStore):
 
                 if len(cmd.examples) > 0:
                     printables.extend(cmd.examples[0].format(self.prog(), cmd.name))
+                    printables.append("")
 
         return printables
     

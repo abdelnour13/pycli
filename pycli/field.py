@@ -11,6 +11,7 @@ from typing import Optional, List, overload, TypeVar
 from types import EllipsisType
 
 _T = TypeVar('_T')
+ALIASES_KEY = 'aliases'
 
 # Adapted from pydantic's `pydantic.fields`
 
@@ -224,8 +225,6 @@ def Field(
     **extra: Unpack[_EmptyKwargs],
 ) -> Any: 
     
-    # extra['aliases'] = aliases
-
     if json_schema_extra is None or json_schema_extra is _Unset:
         json_schema_extra = dict()
 
@@ -233,7 +232,7 @@ def Field(
         aliases is not None and
         aliases is not _Unset
     ):
-        json_schema_extra.update([('aliases', aliases)])
+        json_schema_extra.update([(ALIASES_KEY, aliases)])
     
     return pyd_Field(
         default=default,

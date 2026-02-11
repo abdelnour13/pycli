@@ -5,8 +5,51 @@ from pydantic.fields import FieldInfo, _Unset
 from rich.panel import Panel
 from rich.text import Text
 from rich.table import Table
-from pycli.example import Example
-from pycli.utils import argname_from_fieldname
+from rich.style import Style
+# from pycli.example import Example
+from pycli.utils import argname_from_fieldname, chunkify_string
+
+Example = type
+
+def format_usage(
+    string : str, 
+    chunk_size : int = 100
+) -> List[object]:
+    
+    printables = []
+    prev = None
+
+    for i,chunk in enumerate(chunkify_string(string, chunk_size)):
+
+        if prev is not None:
+
+            if i == 1:
+                printables.append(Text(" " * 2 + f"{prev} \\", style="cyan"))
+            else:
+                printables.append(Text(" " * 6 + f"{prev} \\", style="cyan"))
+
+        prev = chunk
+
+    if i == 0:
+        printables.append(Text(" " * 2 + f"{prev}", style="cyan"))
+    else:
+        printables.append(Text(" " * 6 + f"{prev}", style="cyan"))
+
+    return printables
+
+def format_string(
+    string : str,
+    prefix : str = "",
+    style : Union[str, Style] = "", 
+    chunk_size : int = 100
+) -> List[object]:
+
+    printables = []
+
+    for chunk in chunkify_string(string, chunk_size=chunk_size):
+        printables.append(Text(f"{prefix}{chunk}", style=style))
+
+    return printables
 
 def format_examples(examples : List[Example], prog : str, cmd : str) -> List[object]:
 
@@ -16,6 +59,9 @@ def format_examples(examples : List[Example], prog : str, cmd : str) -> List[obj
     
     for example in examples:
         printables.extend(example.format(prog, cmd))
+        printables.append("")
+
+    printables.pop()
 
     return printables
 

@@ -1,8 +1,7 @@
 import json
 import tomllib
-from pydantic import BeforeValidator
 from pydantic_core import PydanticCustomError
-from typing import Annotated, Dict, Type, Callable, Generic, TypeVar, TYPE_CHECKING, TypeAlias, Tuple
+from typing import Dict, Callable, TypeAlias
 
 ParseFn : TypeAlias = Callable[[str], Dict]
 
@@ -29,21 +28,3 @@ def toml_parser(s : str) -> Dict:
             'Invalid TOML String : {msg}',
             { 'msg' : e.msg }
         )
-
-
-T = TypeVar("T")
-
-if TYPE_CHECKING:
-    Parsable = Annotated
-else:
-    class Parsable(Generic[T]):
-
-        def __class_getitem__(cls, tp: Tuple[Type[T], ParseFn]):
-
-            cls_, parser = tp
-
-            return Annotated[
-                cls_,
-                BeforeValidator(parser)
-            ]
-        

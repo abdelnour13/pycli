@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from typing import Dict, Any, List
 from pycli.utils import flatten_dict, argname_from_fieldname
+from pycli.format_utils import format_string, format_usage
+from rich.text import Text
+
 
 @dataclass(frozen=True)
 class Example:
@@ -9,15 +12,19 @@ class Example:
 
     def format(self, prog : str, cmd : str) -> List[object]:
 
-        printables = []
-        
-        printables.append(f"  [dim]# {self.description}[/dim]")
+        ### Description
+        printables = [*format_string(f"{self.description}", "  # ", "dim")]
 
-        printables.append(f"[cyan]   python3 {prog} {cmd}[/cyan]")
+        ### Arguments
+        command = ' '.join([
+            "python3", prog, cmd, 
+            *[
+                f'{argname_from_fieldname(key)}={value}' if not isinstance(value, bool)
+                else (argname_from_fieldname(key) if value else '')
+                for key, value in flatten_dict(self.args).items()
+            ]
+        ])
 
-        for key, value in flatten_dict(self.args).items():
-
-            if value is not None:
-                printables[-1] += f" [cyan]{f'{argname_from_fieldname(key)}={value}'}[/cyan]"
+        printables.extend(format_usage(command))
 
         return printables
