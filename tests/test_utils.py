@@ -2,7 +2,7 @@ import pytest
 import sys
 sys.path.append('.')
 from typing import Annotated, Optional, Union
-from pydantic import AfterValidator, ValidationError, BaseModel
+from pydantic import AfterValidator, ValidationError, BaseModel, BeforeValidator
 from typing import Callable, Any, Dict, List, Type
 from pycli.utils import (
     create_model_from_func,
@@ -14,6 +14,7 @@ from pycli.utils import (
     usage_from_model,
     flatten_dict
 )
+from pycli.parsable import toml_parser
 
 ########################## TestAnntationTools ##########################
 
@@ -302,14 +303,14 @@ class TestUnflattenDict:
 class Config1(BaseModel):
     arg0: int = 5
     arg1: float
-    arg2: bool
+    arg2: bool = False
 
 class Config2(Config1):
     arg3: List[int]
 
 class Config3(BaseModel):
     arg3: str
-    nested_nested: Config1
+    nested_nested: Annotated[Config1, BeforeValidator(toml_parser)]
 
 class TestArgs2Dict:
 
@@ -380,12 +381,10 @@ class TestArgs2Dict:
         [
             (
                 Config3,
-                ["--arg3", "hello", "--nested-nested.arg0", "1", "--nested-nested.arg1", "2.7"],
+                ["--arg3", "hello", "--nested-nested", '{ arg0 = 1, arg1 = 2.7 }'],
                 {
                     "arg3": "hello",
-                    "nested_nested.arg0": "1",
-                    "nested_nested.arg1": "2.7",
-                    "nested_nested.arg2": False
+                    "nested_nested" : '{ arg0 = 1, arg1 = 2.7 }'
                 }
             )
         ]
@@ -416,10 +415,7 @@ class TestUsageFromModel:
             (
                 Config3,
                 [
-                    'python3 test.py', 'test', '--arg3 ARG3',
-                    '[--nested-nested.arg0 NESTED-NESTED.ARG0]',
-                    '--nested-nested.arg1 NESTED-NESTED.ARG1',
-                    '[--nested-nested.arg2]'
+                    'python3 test.py', 'test', '--arg3 ARG3', '--nested-nested NESTED-NESTED'
                 ]
             ),
             (

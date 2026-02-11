@@ -72,7 +72,6 @@ class Command:
 def cmd(arg0 : int, arg1 : float):
     pass
 
-
 class TestAddGroup:
 
     def test_add_group(self):
