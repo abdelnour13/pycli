@@ -1,4 +1,6 @@
 import re
+import os
+import sys
 import inspect
 from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated, Any, Generator
 from pydantic import BaseModel, create_model
@@ -360,3 +362,6 @@ def chunkify_string(arg : str, chunk_size : int) -> Generator[Any, None, None]:
 
     if chunk_len > 0:
         yield ' '.join(chunk)
+
+def prog() -> str:
+    return os.path.basename(sys.argv[0])

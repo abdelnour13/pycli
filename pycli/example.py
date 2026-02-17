@@ -2,8 +2,6 @@ from dataclasses import dataclass
 from typing import Dict, Any, List
 from pycli.utils import flatten_dict, argname_from_fieldname
 from pycli.format_utils import format_string, format_usage
-from rich.text import Text
-
 
 @dataclass(frozen=True)
 class Example:

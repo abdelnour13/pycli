@@ -14,7 +14,7 @@ from pycli.helper_types import Predicate
 from itertools import chain
 from dataclasses import dataclass
 from pycli.format_utils import format_string, format_usage
-from pycli.utils import args2dict, unflatten_dict, get_annotation_representation, chunkify_string
+from pycli.utils import args2dict, unflatten_dict, get_annotation_representation, chunkify_string, prog
 
 @dataclass
 class Request:
@@ -165,14 +165,11 @@ class Cli(CommandStore):
             for cmd in self._cmds.values():
 
                 if len(cmd.examples) > 0:
-                    printables.extend(cmd.examples[0].format(self.prog(), cmd.name))
+                    printables.extend(cmd.examples[0].format(prog(), cmd.name))
                     printables.append("")
 
         return printables
     
-    def prog(self):
-        return os.path.basename(sys.argv[0])
-
     def display_help(self) -> None:
         self.console.print(*self.format(), sep="\n")
 
@@ -234,7 +231,6 @@ class Cli(CommandStore):
     def _resolve_command(self, req : Request) ->  Generator[bool, None, None]:
 
         req.argv = req.argv if req.argv is not None else sys.argv
-        req.prog = req.argv[0]
         req.argv = req.argv[1:] # Ignore program name
 
         if len(req.argv) == 0:
@@ -293,6 +289,7 @@ class Cli(CommandStore):
     ) -> None:
         
         req = Request(
+            prog=prog(),
             name=name,
             argv=argv
         )

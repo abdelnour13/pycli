@@ -3,14 +3,14 @@ import sys
 from dataclasses import dataclass
 from typing import Type, Optional, List, Any
 from pydantic import BaseModel
-from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+from rich import print as rich_print
 from pydantic import ValidationError
 from pycli.helper_types import Command
-from pycli.utils import usage_from_model, get_annotation_representation, chunkify_string
-from pycli.format_utils import format_error, format_examples, format_flag, format_usage, format_string
+from pycli.utils import usage_from_model, get_annotation_representation, chunkify_string, prog
+from pycli.format_utils import format_error, format_flag, format_string
 from pycli.example import Example
 from pycli.io import write_object, read_object
 
@@ -82,9 +82,6 @@ class CommandInfo:
             
             for obj in format_string(self.description, "", style="yellow", postfix="\n"):
                 header.append(obj)
-
-        # if self.description is not None:
-        #    header.append(f"\n{self.description}", style="yellow")
             
         header = Panel(header, border_style="cyan", padding=(1, 2))
 
@@ -122,28 +119,27 @@ class CommandInfo:
         
         ### Examples
         if len(self.examples) > 0:
-            printables.extend(format_examples(self.examples, prog, self.name))
+
+            for example in self.examples:
+                printables.append(example.format(prog, self.name))
+                printables.append("")
 
         return printables
     
-    def display_help(self, console : Console, prog : str) -> str:
-        console.print(*self.format_command(prog), sep="\n")  
+    def display_help(self) -> None:
+        rich_print(*self.format_command(prog()), sep="\n")  
 
-    def display_validation_errors(self, console : Console, error : ValidationError, prog : str):
+    def display_validation_errors(self, error : ValidationError):
         
-        console.print(*format_error(
+        rich_print(*format_error(
             error=error, 
             cmd_name=self.name,
-            prog=prog,
+            prog=prog(),
             title="Configuration Error", 
             show_input=True
         ))
 
-    def execute(self,
-        prog : str,
-        console : Console, 
-        **kwargs : Any,
-    ) -> None:
+    def execute(self, **kwargs : Any) -> None:
         
         help : bool = kwargs.get('help', False)
         from_conf : Optional[str] = kwargs.get('from_conf', None)
@@ -151,7 +147,7 @@ class CommandInfo:
         
         ### Check For Help Flag
         if self.has_help and help:
-            self.display_help(console, prog)
+            self.display_help()
             return 
         
         if self.has_from_conf and from_conf is not None:
@@ -173,7 +169,7 @@ class CommandInfo:
                 kwargs.pop('from_conf', None)
 
         except ValidationError as e:
-            self.display_validation_errors(console, e, prog)
+            self.display_validation_errors(e)
             return
         
         ### Run Command
