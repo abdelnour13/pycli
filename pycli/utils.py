@@ -1,6 +1,6 @@
 import re
 import inspect
-from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated, Iterable, Any, Generator
+from typing import List, Dict, Any, TypeVar, Callable, Type, Optional, get_args, get_origin, Union, Tuple, Annotated, Any, Generator
 from pydantic import BaseModel, create_model
 from pydantic.fields import FieldInfo
 from argparse import ArgumentParser, SUPPRESS
@@ -99,11 +99,11 @@ def get_model_representation(type_ : Type[BaseModel]) -> str:
     
 def get_annotation_representation(type_ : Type) -> str:
 
-    if inspect.isclass(type_) and issubclass(type_, BaseModel):
-        return get_model_representation(type_)
-
     if get_origin(type_) == Annotated:
         type_ = get_args(type_)[0]
+
+    if inspect.isclass(type_) and issubclass(type_, BaseModel):
+        return get_model_representation(type_)
 
     args = get_args(type_)
 
