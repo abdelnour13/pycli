@@ -1,0 +1,10 @@
+{
+    "cli_help" : {
+        "script" : "basic.py",
+        "args" : ["--help"]
+    },
+    "command_help" : {
+        "script" : "basic.py",
+        "args" : ["greet", "--help"]
+    }
+}

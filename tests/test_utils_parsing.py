@@ -1,0 +1,152 @@
+import pytest
+import sys
+sys.path.append('.')
+from cli.field import Field
+from pydantic import BaseModel
+from pydantic.fields import FieldInfo
+from typing import Set, Optional, List, Type, Any, Dict, Literal, Tuple
+from cli.utils.parsing import (
+    argname_from_fieldname,
+    field_flags,
+    is_negatable,
+    all_flags,
+    create_argparser_from_model,
+    SUPPRESS,
+    BooleanOptionalAction,
+)
+
+
+class Test_basic_utils:
+
+    @pytest.mark.parametrize(
+        argnames=['input', 'expected'],
+        argvalues=[
+            ("input_filename", "--input-filename"),
+            ("config", "--config")
+        ]
+    )
+    def test_argname_from_fieldname(self, input : str, expected : str) -> None:
+        assert argname_from_fieldname(input) == expected
+
+    @pytest.mark.parametrize(
+        argnames=['name', 'info', 'expected'],
+        argvalues=[
+            (
+                "config",
+                Field(),
+                ['--config']
+            ),
+            (
+                "help",
+                Field(aliases=["-h"]),
+                ('--help', '-h')
+            )
+        ]
+    )
+    def test_field_flags(self, name : str, info : FieldInfo, expected : List[str]) -> None:
+        assert field_flags(name, info) == expected
+
+    @pytest.mark.parametrize(
+        argnames=['annotation', 'expected'],
+        argvalues=[
+            (
+                FieldInfo(annotation=str),
+                False
+            ),
+            (
+                FieldInfo(annotation=bool),
+                True
+            ),
+            (
+                FieldInfo(annotation=Optional[bool]),
+                True
+            ),
+        ]
+    )
+    def test_is_negatable(self, annotation : FieldInfo, expected : List[str]) -> None:
+        assert is_negatable(annotation) == expected
+
+    @pytest.mark.parametrize(
+        argnames=['name', 'info', 'expected'],
+        argvalues=[
+            (
+                "config",
+                Field(annotation=str),
+                { '--config' }
+            ),
+            (
+                "help",
+                Field(annotation=bool, default=False, aliases=["-h"]),
+                { '--help', '-h' }
+            ),
+            (
+                "help",
+                Field(annotation=bool, default=True, aliases=["-h"]),
+                { '--help', '-h', "--no-help" }
+            ),
+            (
+                "help",
+                Field(annotation=Optional[bool], default=False, aliases=["-h"]),
+                { '--help', '-h' }
+            ),
+            (
+                "help",
+                Field(annotation=Optional[bool], default=True, aliases=["-h"]),
+                { '--help', '-h', '--no-help' }
+            ),
+            (
+                "help",
+                Field(annotation=Optional[bool], default=None),
+                { '--help', '--no-help' }
+            )
+        ]
+    )
+    def test_field_flags(self, name : str, info : FieldInfo, expected : Set[str]) -> None:
+        assert all_flags(name, info) == expected
+
+class Config(BaseModel):
+    input_filename : str
+    algs : List[Literal['zip', 'gzip']]
+    fast : bool = Field(default=True, aliases=['-f'])
+
+class MockArgparser:
+
+    def __init__(self):
+        self.data = []
+
+    def add_argument(self, *names : str, **kwargs : Any) -> None:
+        self.data.append({ "names" : names, **kwargs })
+
+class Test_create_argparser_from_model:
+
+    @pytest.mark.parametrize(
+        argnames=['model', 'expected'],
+        argvalues=[
+            (
+                Config,
+                [
+                    {
+                        "names" : ("--input-filename",),
+                        "default" : SUPPRESS,
+                        "dest" : "input_filename"
+                    },
+                    {
+                        "names" : ("--algs",),
+                        "nargs" : "*",
+                        "default" : SUPPRESS,
+                        "dest" : "algs"
+                    },
+                    {
+                        "names" : ("--fast", "-f",),
+                        "action" : BooleanOptionalAction,
+                        "default" : SUPPRESS,
+                        "dest" : "fast"
+                    },
+                ]
+            )
+        ]
+    )
+    def test(self, model : Type[BaseModel], expected : Tuple[Dict[str, Any]]) -> None:
+        parser = MockArgparser()
+        parser = create_argparser_from_model(model=model, parser=parser)
+        assert parser.data == expected

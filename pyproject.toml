@@ -1,34 +1,50 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "pycli"
 version = "0.1.0"
-description = "A simple and flexible CLI framework built around Pydantic."
+description = "Build Python command-line tools from type-annotated functions and pydantic models."
 readme = "README.md"
 requires-python = ">=3.10"
-
-authors = [
-    { name = "FELLAH Abdelnour", email = "ab.fellah@esi-sba.dz" }
-]
-
 license = "MIT"
-
+authors = [{ name = "Fellah Abdelnour" }]
+dependencies = [
+    "pydantic>=2.7,<3",
+    "rich>=13",
+]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Environment :: Console",
+    "Typing :: Typed",
 ]
 
-dependencies = [
-    "rich >= 13.9.4",
-    "pydantic >= 2.10.6",
-    "pyyaml >= 6.0.3"
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "mypy>=1.10",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["cli"]
+
+[tool.mypy]
+python_version = "3.10"
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+
 
 [project.urls]
 Homepage = "https://github.com/abdelnour13/pycli"
 
 [tool.setuptools.packages.find]
-include = ["pycli*"]
+include = ["cli*"]
 exclude = ["images*","capture_output*","examples*"]
+
+testpaths = ["tests"]
