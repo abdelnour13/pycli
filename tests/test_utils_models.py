@@ -1,16 +1,18 @@
 import pytest
 import sys
+import inspect
 sys.path.append('.')
 from unittest.mock import patch
 from typing import Type, Optional, Union, Annotated, List, Callable, Set, Dict, Any, TypedDict
 from pydantic import AfterValidator, ValidationError
 from pydantic_core import PydanticUndefined
-from cli.field import Field
+from cli.field import Field, FieldInfo
 from cli.constants import ALIASES_KEY
 from cli.utils.models import (
     unwrap_annotation,
     callable_name,
-    create_model_from_func
+    create_model_from_func,
+    implicit_default
 )
 
 # --------------------------------------------- Callable examples
@@ -72,6 +74,66 @@ class TestModelUtils:
         assert isinstance(result, str)
         assert result == name
 
+    @pytest.mark.parametrize(
+        argnames=['annotation', 'default', 'expected'],
+        argvalues=[
+            *
+            [
+                (
+                    bool,
+                    default,
+                    default is True
+                )
+                for default in [inspect.Parameter.empty, True, False]
+            ],
+            *
+            [
+                (
+                    bool,
+                    default,
+                    default.default is True
+                )
+                for default in [
+                    Field(), 
+                    Field(default=True), 
+                    Field(default=False)
+                ]
+            ],
+            *
+            [
+                (
+                    Optional[bool],
+                    default,
+                    default if isinstance(default, bool) else None
+                )
+                for default in [inspect.Parameter.empty, True, False, None]
+            ],
+            *
+            [
+                (
+                    Optional[bool],
+                    default,
+                    default.default if isinstance(default.default, bool) else None
+                )
+                for default in [
+                    Field(), 
+                    Field(default=None),
+                    Field(default=True), 
+                    Field(default=False)
+                ]
+            ],
+        ]
+    )
+    def test_implicit_default(self, annotation : Any, default : Any, expected : Any) -> None:
+
+        r = implicit_default(annotation, default) 
+
+        if isinstance(r, FieldInfo):
+            assert r.default == expected
+            return
+
+        assert r == expected
+
 
 class PyModelFieldSpec(TypedDict):
     """
@@ -99,19 +161,21 @@ def success_case0():
 
     def cmd0(
         arg0: int,
-        arg1: bool = True,
+        arg1: bool,
         arg2: Annotated[int, AfterValidator(positive)] = 5,
         arg3: int = Field(default=10, aliases=["-a3"]),
-        arg4: List[str] = Field()
+        arg4: List[str] = Field(),
+        arg5 : Optional[bool] = Field(),
     ) -> None:
         pass
         
     spec = {
         "arg0" : PyModelFieldSpec(annotation=int, default=PydanticUndefined, required=True, aliases=[]),
-        "arg1" : PyModelFieldSpec(annotation=bool, default=True, required=False, aliases=[]),
+        "arg1" : PyModelFieldSpec(annotation=bool, default=False, required=False, aliases=[]),
         "arg2" : PyModelFieldSpec(annotation=int, default=5, required=False, aliases=[]),
         "arg3" : PyModelFieldSpec(annotation=int, default=10, required=False, aliases=["-a3"]),
         "arg4" : PyModelFieldSpec(annotation=List[str], default=PydanticUndefined, required=True, aliases=[]),
+        "arg5" : PyModelFieldSpec(annotation=Optional[bool], default=None, required=False, aliases=[]),
     }
 
     return CommandTestCase(func=cmd0, spec=spec)

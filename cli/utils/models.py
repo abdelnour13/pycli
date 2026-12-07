@@ -1,4 +1,6 @@
 import inspect
+from pydantic.fields import FieldInfo
+from pydantic_core import PydanticUndefined
 from typing import Annotated, Any, Callable, get_args, get_origin, Type
 from pydantic import BaseModel, create_model
 from cli.constants import UNION_ORIGINS
@@ -29,21 +31,40 @@ def unwrap_annotation(annotation: Any) -> Any:
 
     return origin or annotation
 
-def _implicit_default(annotation: Any) -> Any:
-    """Default for a parameter written without one: bool flags are off, `bool | None` is None."""
+def implicit_default(annotation: Any, default: Any) -> Any:
+    """The default to give a parameter in the command's model.
 
-    if unwrap_annotation(annotation) is bool:
-        return None if _allows_none(annotation) else False
-    
-    return ...  # still required
+    Bool parameters written without a default become flags that are off by default:
+      flag: bool                        -> False
+      flag: bool | None                 -> None
+      flag: bool = Field(description=.) -> the same Field, with default False (or None)
+    Anything else keeps its own default; parameters without one stay required (...).
+    """
+
+    if unwrap_annotation(annotation) is not bool:
+        return ... if default is inspect.Parameter.empty else default
+
+    implicit = None if allows_none(annotation) else False
+
+    if default is inspect.Parameter.empty:
+        return implicit
+
+    if (
+        isinstance(default, FieldInfo)
+        and default.default is PydanticUndefined
+        and default.default_factory is None
+    ):
+        return FieldInfo.merge_field_infos(default, default=implicit)
+
+    return default
 
 
-def _allows_none(annotation: Any) -> bool:
+def allows_none(annotation: Any) -> bool:
 
     origin = get_origin(annotation)
 
     if origin is Annotated:
-        return _allows_none(get_args(annotation)[0])
+        return allows_none(get_args(annotation)[0])
     
     if origin in UNION_ORIGINS:
         return type(None) in get_args(annotation)
@@ -91,7 +112,7 @@ def create_model_from_func(
         if param.annotation is param.empty:
             raise TypeError(f"{func_name}: parameter '{param.name}' has no type annotation.")
 
-        default = _implicit_default(param.annotation) if param.default is param.empty else param.default
+        default = implicit_default(param.annotation, param.default)
         fields[param.name] = (param.annotation, default)
 
     return create_model(name, **fields)
