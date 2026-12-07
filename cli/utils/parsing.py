@@ -2,14 +2,19 @@ from argparse import SUPPRESS, ArgumentParser, BooleanOptionalAction
 from collections.abc import Sequence
 from typing import Any
 from pydantic import BaseModel
-from pydantic.fields import FieldInfo
-from cli.field import ALIASES_KEY
+from cli.field import FieldInfo, ALIASES_KEY
 from cli.utils.models import unwrap_annotation
 from cli.constants import SEQUENCE_TYPES
 
 def argname_from_fieldname(field_name: str) -> str:
     return "--" + field_name.replace("_", "-")
 
+def field_aliases(field_info : FieldInfo) -> list[str]:
+
+    if not isinstance(field_info.json_schema_extra, dict):
+        return []
+
+    return field_info.json_schema_extra.get(ALIASES_KEY, [])
 
 def field_flags(field_name: str, field_info: FieldInfo) -> list[str]:
     """All command-line flags for a field: --field-name plus any aliases (e.g. -h).
@@ -17,15 +22,7 @@ def field_flags(field_name: str, field_info: FieldInfo) -> list[str]:
     Used by both the parser and the help output, so they can't disagree.
     """
     flags = [argname_from_fieldname(field_name)]
-
-    extra = field_info.json_schema_extra
-
-    if isinstance(extra, dict):  # can also be None or a callable
-
-        aliases = extra.get(ALIASES_KEY) or []
-        
-        if isinstance(aliases, SEQUENCE_TYPES):
-            flags.extend(str(alias) for alias in aliases)
+    flags.extend(field_aliases(field_info))
 
     return flags
 
@@ -38,7 +35,6 @@ def all_flags(field_name: str, field_info: FieldInfo) -> set[str]:
         flags.add("--no-" + argname_from_fieldname(field_name)[2:])
         
     return flags
-
 
 def is_negatable(field_info: FieldInfo) -> bool:
     """Bool fields get a --no-<name> flag unless they default to False.

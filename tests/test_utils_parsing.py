@@ -1,10 +1,9 @@
 import pytest
 import sys
 sys.path.append('.')
-from cli.field import Field
 from pydantic import BaseModel
-from pydantic.fields import FieldInfo
 from typing import Set, Optional, List, Type, Any, Dict, Literal, Tuple
+from cli.field import Field, FieldInfo
 from cli.utils.parsing import (
     argname_from_fieldname,
     field_flags,
@@ -13,8 +12,8 @@ from cli.utils.parsing import (
     create_argparser_from_model,
     SUPPRESS,
     BooleanOptionalAction,
+    parse_known_args
 )
-
 
 class Test_basic_utils:
 
@@ -53,14 +52,20 @@ class Test_basic_utils:
                 FieldInfo(annotation=str),
                 False
             ),
-            (
-                FieldInfo(annotation=bool),
-                True
-            ),
-            (
-                FieldInfo(annotation=Optional[bool]),
-                True
-            ),
+            *[
+                (
+                    FieldInfo(annotation=bool, default=default),
+                    default is not False
+                )
+                for default in [True, False] # default can't be ... when type is bool / Optional[bool]
+            ],
+            *[
+                (
+                    FieldInfo(annotation=Optional[bool], default=default),
+                    default is not False
+                )
+                for default in [True, False, None]
+            ],
         ]
     )
     def test_is_negatable(self, annotation : FieldInfo, expected : List[str]) -> None:
@@ -137,7 +142,7 @@ class Test_create_argparser_from_model:
                         "dest" : "algs"
                     },
                     {
-                        "names" : ("--fast", "-f",),
+                        "names" : ("--fast", "-f"),
                         "action" : BooleanOptionalAction,
                         "default" : SUPPRESS,
                         "dest" : "fast"
@@ -148,5 +153,78 @@ class Test_create_argparser_from_model:
     )
     def test(self, model : Type[BaseModel], expected : Tuple[Dict[str, Any]]) -> None:
         parser = MockArgparser()
-        parser = create_argparser_from_model(model=model, parser=parser)
+        parser : MockArgparser = create_argparser_from_model(model=model, parser=parser)
         assert parser.data == expected
+
+
+class Config0(BaseModel):
+    arg0 : int
+    arg1 : bool
+
+class Config1(BaseModel):
+    arg0 : int
+    arg1 : bool = True
+
+class Config2(BaseModel):
+    arg0 : int
+    arg1 : Optional[bool]
+    arg2 : List[str] = Field(default_factory=list)
+
+class Test_parse_args:
+
+    @pytest.mark.parametrize(
+        argnames=['cfg', 'argv', 'expected', 'remaining'],
+        argvalues=[
+            (
+                Config0,
+                ['--arg0', '5', '--arg1'],
+                { "arg0" : '5', "arg1" : True },
+                []
+            ),
+            (
+                Config0,
+                ['--arg0', '5'],
+                { "arg0" : '5' },
+                []
+            ),
+            (
+                Config1,
+                ['--arg0', '5'],
+                { "arg0" : '5' },
+                []
+            ),
+            (
+                Config1,
+                ['--arg0', '5', '--no-arg1'],
+                { "arg0" : '5', "arg1" : False },
+                []
+            ),
+            (
+                Config2,
+                ['--arg0', '5'],
+                { "arg0" : '5' },
+                []
+            ),
+            (
+                Config2,
+                ['--arg0', '5', '--no-arg1', '--arg2', 'a', 'b'],
+                { "arg0" : '5', "arg1" : False, "arg2" : ['a', 'b'] },
+                []
+            ),
+            (
+                Config2,
+                ['--arg0', '5', '--arg1', '--arg2', 'a', 'b', '--arg3', '3.5'],
+                { "arg0" : '5', "arg1" : True, "arg2" : ['a', 'b'] },
+                ['--arg3', '3.5']
+            )
+        ]
+    )
+    def test(self, cfg : Type[BaseModel], argv : List[str], expected : Dict, remaining : List[str]):
+
+        output, unk = parse_known_args(
+            models=[cfg],
+            argv=argv
+        )
+
+        assert unk == remaining
+        assert output == expected

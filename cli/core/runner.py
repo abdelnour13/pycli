@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Any
+from typing import Any, List, Tuple
 from pydantic import ValidationError
 from cli.core.hooks import GlobalHook, Request
 from cli.utils.render import render_validation_error
@@ -12,12 +12,13 @@ def to_exit_code(result: Any) -> int:
     """Commands and hooks may return an int exit code; anything else counts as success."""
     if isinstance(result, int) and not isinstance(result, bool):
         return result
+    
     return EXIT_OK
 
 
 def execute_command(
     req: Request, 
-    hooks: list[tuple[GlobalHook, Any]]
+    hooks: List[Tuple[GlobalHook, Any]]
 ) -> int:
     """Run the given hooks in order around the command, then return the exit code.
 

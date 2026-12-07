@@ -1,17 +1,17 @@
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, FrozenSet, Tuple, Type, Dict
 from pydantic import BaseModel
 from cli.types import Command
 
 @dataclass(frozen=True)
 class Example:
-    args: dict[str, Any]
+    args: Dict[str, Any]
     description: str
 
 
 @dataclass(frozen=True)
 class Model:
-    pydantic_model: type[BaseModel]
+    pydantic_model: Type[BaseModel]
     spread: bool = True
 
 
@@ -21,10 +21,10 @@ class CommandInfo:
     cmd: Command
     model: Model
     description: str | None = None
-    examples: tuple[Example, ...] = ()
+    examples: Tuple[Example, ...] = ()
     strict: bool = True
-    disabled_hooks: frozenset[str] = frozenset()
+    disabled_hooks: FrozenSet[str] = frozenset()
 
     @property
-    def pydantic_model(self) -> type[BaseModel]:
+    def pydantic_model(self) -> Type[BaseModel]:
         return self.model.pydantic_model

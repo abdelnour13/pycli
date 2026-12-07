@@ -2,6 +2,7 @@ import inspect
 from typing import Annotated, Any, Callable, get_args, get_origin, Type
 from pydantic import BaseModel, create_model
 from cli.constants import UNION_ORIGINS
+from cli.types import Command
 
 _IGNORED_PARAMS = {"self", "cls"}
 
@@ -28,16 +29,51 @@ def unwrap_annotation(annotation: Any) -> Any:
 
     return origin or annotation
 
+def _implicit_default(annotation: Any) -> Any:
+    """Default for a parameter written without one: bool flags are off, `bool | None` is None."""
+
+    if unwrap_annotation(annotation) is bool:
+        return None if _allows_none(annotation) else False
+    
+    return ...  # still required
+
+
+def _allows_none(annotation: Any) -> bool:
+
+    origin = get_origin(annotation)
+
+    if origin is Annotated:
+        return _allows_none(get_args(annotation)[0])
+    
+    if origin in UNION_ORIGINS:
+        return type(None) in get_args(annotation)
+    
+    return annotation is None or annotation is type(None)
+
 
 def callable_name(func: Callable[..., Any]) -> str:
     return getattr(func, "__qualname__", None) or type(func).__qualname__
 
+def ensure_supported_callable(obj: object) -> None:
+    """Commands must be functions, methods or callable objects; classes aren't supported."""
+
+    if inspect.isclass(obj):
+
+        raise TypeError(
+            f"'{obj.__qualname__}' is a class; commands must be functions or callable objects."
+        )
+    
+    if not callable(obj):
+        raise TypeError(f"{obj!r} (type '{type(obj).__name__}') is not callable.")
+
 def create_model_from_func(
     name: str, 
-    func: Callable[..., Any]
+    func: Command
 ) -> Type[BaseModel]:
-
     """Build a pydantic model whose fields mirror the parameters of `func`."""
+
+    ensure_supported_callable(obj=func)
+
     fields: dict[str, Any] = {}
     func_name = callable_name(func)
 
@@ -47,6 +83,7 @@ def create_model_from_func(
             continue
 
         if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
+
             raise TypeError(
                 f"{func_name}: *args/**kwargs are not supported (parameter '{param.name}')."
             )
@@ -54,7 +91,7 @@ def create_model_from_func(
         if param.annotation is param.empty:
             raise TypeError(f"{func_name}: parameter '{param.name}' has no type annotation.")
 
-        default = ... if param.default is param.empty else param.default
+        default = _implicit_default(param.annotation) if param.default is param.empty else param.default
         fields[param.name] = (param.annotation, default)
 
     return create_model(name, **fields)

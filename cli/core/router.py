@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 from pydantic import BaseModel, ValidationError
@@ -6,7 +7,7 @@ from rich.console import Console
 from cli.core.command import Command, CommandInfo, Example, Model
 from cli.core.default import RouterDefaultCommand, RouterInfo
 from cli.field import Field
-from cli.core.hooks import GlobalHook, HookFunc, build_global_options, help_hook as default_help_hook
+from cli.core.hooks import GlobalHook, HookFunc, build_global_options, help_hook as default_help_hook, matches_target
 from cli.utils.models import create_model_from_func, unwrap_annotation
 from cli.utils.parsing import all_flags
 from cli.utils.render import prog, render_unknown_error
@@ -54,8 +55,12 @@ class Router:
         self._error_console = error_console
 
         if help_hook is not None and HELP_HOOK not in self._disabled_hooks:
+
             self.add_global_hook(
-                help_hook, HELP_HOOK, description="Displays help for the command.", aliases=["-h"]
+                help_hook, 
+                HELP_HOOK, 
+                description="Displays help for the command.", 
+                aliases=["-h"]
             )
 
         # Not registered as a command: hooks don't apply to it.
@@ -75,9 +80,12 @@ class Router:
             )
 
         node: Router | None = parent
+
         while node is not None:
+
             if node is self:
                 raise ValueError(f"Router '{self.name}' can't be included in itself or below itself.")
+            
             node = node._parent
 
         self._parent = parent
@@ -186,12 +194,16 @@ class Router:
         strict: bool = True,
     ) -> CommandInfo:
         """Build a CommandInfo without registering it."""
+
         if model is None:
-            model = Model(create_model_from_func(f"{name.capitalize()}Config", cmd), spread=True)
+            model_name = f"{name.capitalize()}Config"
+            py_model = create_model_from_func(model_name, cmd)
+            model = Model(py_model, spread=True)
 
         examples = list(examples or [])
 
         for i, example in enumerate(examples):
+
             try:
                 model.pydantic_model.model_validate(example.args)
             except ValidationError as e:
@@ -234,6 +246,7 @@ class Router:
             disable_hooks=disable_hooks,
             strict=strict,
         )
+
         self._check_command_hooks(info)
         self._cmds[name] = info
 
@@ -249,6 +262,7 @@ class Router:
     ) -> Callable[[Command], Command]:
 
         def wrapper(cmd: Command) -> Command:
+
             self.add_command(
                 cmd,
                 name,
@@ -258,6 +272,7 @@ class Router:
                 disable_hooks=disable_hooks,
                 strict=strict,
             )
+
             return cmd
 
         return wrapper
@@ -284,7 +299,8 @@ class Router:
         return self._default_cmd
 
     def resolve_command(
-        self, argv: list[str]
+        self, 
+        argv: list[str]
     ) -> "tuple[Router, CommandInfo, list[str]] | None":
         """Find the command named at the start of argv.
 
@@ -305,6 +321,7 @@ class Router:
         self.error_console.print(
             render_unknown_error("command", " ".join([*self.path(), head]), self.display_prog())
         )
+
         return None
 
     # ------------------------------------------------------------ hooks
@@ -316,7 +333,7 @@ class Router:
         annotation: Any = bool,
         default: Any = PydanticUndefined,
         *,
-        include: Iterable[str] | None = None,
+        include: Iterable[str | re.Pattern[str]] | None = None,
         aliases: list[str] | None = None,
         **field_kwargs: Any,
     ) -> None:
@@ -351,18 +368,25 @@ class Router:
         )
 
         hook_flags = all_flags(name, hook.field)
+
         for other in self._hooks.values():
+
             clash = hook_flags & all_flags(other.name, other.field)
+
             if clash:
+
                 raise ValueError(
                     f"Global hook '{name}' uses {_fmt(clash)}, already used by global hook "
                     f"'{other.name}' in router '{self.name}'."
                 )
 
         self._hooks[name] = hook
+
         try:
+
             for owner, cmd in self.walk_commands():
                 owner._check_command_hooks(cmd)
+            
         except ValueError:
             del self._hooks[name]
             raise
@@ -373,16 +397,24 @@ class Router:
         annotation: Any = bool,
         default: Any = PydanticUndefined,
         *,
-        include: Iterable[str] | None = None,
+        include: Iterable[str | re.Pattern[str]] | None = None,
         aliases: list[str] | None = None,
         **field_kwargs: Any,
     ) -> Callable[[HookFunc], HookFunc]:
         """Decorator form of add_global_hook."""
 
         def wrapper(func: HookFunc) -> HookFunc:
+
             self.add_global_hook(
-                func, name, annotation, default, include=include, aliases=aliases, **field_kwargs
+                func, 
+                name, 
+                annotation, 
+                default, 
+                include=include, 
+                aliases=aliases, 
+                **field_kwargs
             )
+
             return func
 
         return wrapper
@@ -398,8 +430,10 @@ class Router:
         hooks: list[tuple[Router, GlobalHook]] = []
 
         for owner, hook in inherited:
+
             if hook.name in self._disabled_hooks:
                 continue
+
             if hook.name in self._hooks:
                 hooks.append((self, self._hooks[hook.name]))
             else:
@@ -443,12 +477,13 @@ class Router:
                 for cmd in router._cmds.values()
                 for name in sorted(cmd.disabled_hooks - known)
             ]
+            command_ids = router._relative_command_ids()
             problems += [
                 f"global hook '{hook.name}' in router '{router._display_id()}' "
-                f"includes unknown command '{target}'"
+                f"includes {_describe_target(target)}, which matches no command"
                 for hook in router._hooks.values()
-                for target in sorted(hook.include or ())
-                if not router._has_command(target)
+                for target in (hook.include or ())
+                if not any(matches_target(target, command_id) for command_id in command_ids)
             ]
 
         for owner, cmd in self.walk_commands():
@@ -466,10 +501,13 @@ class Router:
         cmd_id = self._command_id(cmd.name)
 
         for i, hook in enumerate(hooks):
+
             hook_flags = all_flags(hook.name, hook.field)
 
             for other in hooks[:i]:
+
                 clash = hook_flags & all_flags(other.name, other.field)
+
                 if clash:
                     raise ValueError(
                         f"Command '{cmd_id}': global hooks '{other.name}' and '{hook.name}' "
@@ -477,7 +515,9 @@ class Router:
                     )
 
             for field_name, field_info in cmd.pydantic_model.model_fields.items():
+
                 clash = hook_flags & all_flags(field_name, field_info)
+
                 if clash:
                     raise ValueError(
                         f"Command '{cmd_id}': field '{field_name}' uses {_fmt(clash)}, which "
@@ -486,6 +526,10 @@ class Router:
                     )
 
     # ------------------------------------------------------------ helpers
+
+    def _relative_command_ids(self) -> list[str]:
+        """Paths of every command in this subtree, relative to this router."""
+        return [owner._relative_id(self, cmd.name) for owner, cmd in self.walk_commands()]
 
     def _relative_id(self, owner: "Router", cmd_name: str) -> str:
         """Id of one of this router's commands as seen from `owner` (an ancestor or self)."""
@@ -499,27 +543,35 @@ class Router:
         return PATH_SEPARATOR.join(self.path()) or self.name
 
     def _has_command(self, command_id: str) -> bool:
+
         try:
             self.get_command(command_id)
         except KeyError:
             return False
+        
         return True
 
     def _known_hook_names(self) -> set[str]:
         """Names of every hook registered on this router or above it."""
+
         names = set(self._hooks)
+
         if self._parent is not None:
             names |= self._parent._known_hook_names()
+
         return names
 
 
 def _check_name(name: str, kind: str) -> None:
+    
     if not name or PATH_SEPARATOR in name or name.startswith("-") or any(c.isspace() for c in name):
         raise ValueError(
             f"{kind} name '{name}' is invalid: it can't be empty, start with '-', "
             f"or contain spaces or '{PATH_SEPARATOR}'."
         )
 
+def _describe_target(target: "str | re.Pattern[str]") -> str:
+    return f"'{target}'" if isinstance(target, str) else f"pattern r'{target.pattern}'"
 
 def _fmt(flags: set[str]) -> str:
     return ", ".join(f"'{flag}'" for flag in sorted(flags))

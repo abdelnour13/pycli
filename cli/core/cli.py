@@ -55,7 +55,11 @@ class Cli(Router):
     # ------------------------------------------------------------ running
 
     def _parse_args(
-        self, owner: Router, cmd: CommandInfo, hooks: list[GlobalHook], argv: list[str]
+        self, 
+        owner: Router, 
+        cmd: CommandInfo, 
+        hooks: list[GlobalHook], 
+        argv: list[str]
     ) -> tuple[dict[str, Any], list[tuple[GlobalHook, Any]]] | None:
         """Split argv into the command's arguments and the global hooks that were given.
 
@@ -100,19 +104,24 @@ class Cli(Router):
             self._checked = True
 
         argv = list(sys.argv[1:] if argv is None else argv)
+
         if name is not None:
             argv = [*name.split(PATH_SEPARATOR), *argv]
 
         resolved = self.resolve_command(argv)
+
         if resolved is None:
             return EXIT_USAGE_ERROR
+        
         owner, cmd, cmd_argv = resolved
 
         hooks = [] if cmd is owner.get_default_command() else owner.hooks_for(cmd)
 
         parsed = self._parse_args(owner, cmd, hooks, cmd_argv)
+
         if parsed is None:
             return EXIT_USAGE_ERROR
+        
         args, given_hooks = parsed
 
         req = Request(
