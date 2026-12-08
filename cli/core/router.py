@@ -7,11 +7,22 @@ from rich.console import Console
 from cli.core.command import Command, CommandInfo, Example, Model
 from cli.core.default import RouterDefaultCommand, RouterInfo
 from cli.field import Field
-from cli.core.hooks import GlobalHook, HookFunc, build_global_options, help_hook as default_help_hook, matches_target
-from cli.utils.models import create_model_from_func, unwrap_annotation
+from cli.core.hooks import (
+    GlobalHook,
+    HookFunc,
+    build_global_options,
+    help_hook as default_help_hook,
+    matches_target,
+)
+from cli.utils.models import (
+    create_model_from_func,
+    unwrap_annotation,
+    callable_name,
+)
 from cli.utils.parsing import all_flags
 from cli.utils.render import prog, render_unknown_error
 from cli.constants import HELP_HOOK, PATH_SEPARATOR
+
 
 class Router:
     """A group of commands, sub-routers and hooks.
@@ -56,15 +67,19 @@ class Router:
 
         if help_hook is not None and HELP_HOOK not in self._disabled_hooks:
 
-            self.add_global_hook(
-                help_hook, 
-                HELP_HOOK, 
-                description="Displays help for the command.", 
-                aliases=["-h"]
+            self.add_hook(
+                help_hook,
+                HELP_HOOK,
+                description="Displays help for the command.",
+                aliases=["-h"],
             )
 
         # Not registered as a command: hooks don't apply to it.
-        self._default_cmd = self.create_cmd(default_command(self), "default", strict=True)
+        self._default_cmd = self.create_command(
+            default_command(self), 
+            "default", 
+            strict=True
+        )
 
     # ------------------------------------------------------------ tree
 
@@ -72,9 +87,18 @@ class Router:
     def parent(self) -> "Router | None":
         return self._parent
 
+    def get_root(self) -> "Router":
+
+        if self._parent is None:
+            return self
+
+        return self._parent.get_root()
+
     def set_parent(self, parent: "Router") -> None:
         """Attach this router under `parent`. Normally called by `parent.include_router(self)`."""
+
         if self._parent is not None:
+
             raise ValueError(
                 f"Router '{self.name}' is already included in router '{self._parent.name}'."
             )
@@ -84,8 +108,10 @@ class Router:
         while node is not None:
 
             if node is self:
-                raise ValueError(f"Router '{self.name}' can't be included in itself or below itself.")
-            
+                raise ValueError(
+                    f"Router '{self.name}' can't be included in itself or below itself."
+                )
+
             node = node._parent
 
         self._parent = parent
@@ -93,7 +119,9 @@ class Router:
     def include_router(self, router: "Router") -> None:
 
         if router.name in self._cmds or router.name in self._routers:
-            raise ValueError(f"'{router.name}' is already a command or router in '{self.name}'.")
+            raise ValueError(
+                f"'{router.name}' is already a command or router in '{self.name}'."
+            )
 
         router.set_parent(self)
         self._routers[router.name] = router
@@ -102,7 +130,7 @@ class Router:
 
             for owner, cmd in router.walk_commands():
                 owner._check_command_hooks(cmd)
-                
+
         except ValueError:
             del self._routers[router.name]
             router._parent = None
@@ -118,6 +146,7 @@ class Router:
         disable_hooks: Iterable[str] = (),
     ) -> "Router":
         """Create a router and include it here."""
+
         router = Router(
             name,
             description,
@@ -125,7 +154,9 @@ class Router:
             help_hook=help_hook,
             disable_hooks=disable_hooks,
         )
+
         self.include_router(router)
+
         return router
 
     def routers(self) -> "dict[str, Router]":
@@ -133,8 +164,10 @@ class Router:
 
     def path(self) -> list[str]:
         """Router names from the root down to this router (the root itself is not included)."""
+
         if self._parent is None:
             return []
+        
         return [*self._parent.path(), self.name]
 
     def display_prog(self) -> str:
@@ -143,13 +176,17 @@ class Router:
 
     def walk_commands(self) -> "Iterator[tuple[Router, CommandInfo]]":
         """Every command in this subtree, with the router that owns it."""
+
         for cmd in self._cmds.values():
             yield self, cmd
+
         for router in self._routers.values():
             yield from router.walk_commands()
 
     def walk_routers(self) -> "Iterator[Router]":
+
         yield self
+
         for router in self._routers.values():
             yield from router.walk_routers()
 
@@ -157,20 +194,28 @@ class Router:
 
     @property
     def console(self) -> Console:
+
         if self._console is not None:
             return self._console
+        
         if self._parent is not None:
             return self._parent.console
+        
         self._console = Console()
+
         return self._console
 
     @property
     def error_console(self) -> Console:
+
         if self._error_console is not None:
             return self._error_console
+        
         if self._parent is not None:
             return self._parent.error_console
+        
         self._error_console = Console(stderr=True)
+
         return self._error_console
 
     def set_console(self, console: Console | None) -> None:
@@ -182,7 +227,7 @@ class Router:
 
     # ------------------------------------------------------------ commands
 
-    def create_cmd(
+    def create_command(
         self,
         cmd: Command,
         name: str,
@@ -207,7 +252,9 @@ class Router:
             try:
                 model.pydantic_model.model_validate(example.args)
             except ValidationError as e:
-                raise ValueError(f"Example #{i} of command '{name}' is invalid:\n{e}") from e
+                raise ValueError(
+                    f"Example #{i} of command '{name}' is invalid:\n{e}"
+                ) from e
 
         return CommandInfo(
             name=name,
@@ -231,15 +278,17 @@ class Router:
         strict: bool = True,
     ) -> None:
 
-        name = name if name is not None else cmd.__name__
+        name = name if name is not None else callable_name(cmd)
         _check_name(name, "Command")
 
         if name in self._cmds or name in self._routers:
-            raise ValueError(f"'{name}' is already a command or router in '{self.name}'.")
+            raise ValueError(
+                f"'{name}' is already a command or router in '{self.name}'."
+            )
 
-        info = self.create_cmd(
-            cmd,
-            name,
+        info = self.create_command(
+            cmd=cmd,
+            name=name,
             description=description,
             examples=examples,
             model=model,
@@ -280,14 +329,30 @@ class Router:
     def commands(self) -> dict[str, CommandInfo]:
         return self._cmds.copy()
 
+    def hooks(self) -> dict[str, GlobalHook]:
+        return self._hooks.copy()
+
+    def clear_commands(self) -> None:
+        self._cmds = {}
+
+    def clear_hooks(self) -> None:
+        self._hooks = {}
+
+    def clear(self) -> None:
+        self.clear_commands()
+        self.clear_hooks()
+
     def get_command(self, name: str) -> CommandInfo:
         """Look up a command by name, or by path for nested ones ('files::ls')."""
         *router_names, cmd_name = name.split(PATH_SEPARATOR)
 
         router = self
+
         for router_name in router_names:
+
             if router_name not in router._routers:
                 raise KeyError(f"Unknown command '{name}'.")
+
             router = router._routers[router_name]
 
         try:
@@ -295,12 +360,21 @@ class Router:
         except KeyError:
             raise KeyError(f"Unknown command '{name}'.") from None
 
+    def get_hook(self, name : str) -> GlobalHook | None:
+
+        for _, hook in self.all_hooks():
+
+            if hook.name == name:
+                return hook
+    
+        return None
+
+
     def get_default_command(self) -> CommandInfo:
         return self._default_cmd
 
     def resolve_command(
-        self, 
-        argv: list[str]
+        self, argv: list[str]
     ) -> "tuple[Router, CommandInfo, list[str]] | None":
         """Find the command named at the start of argv.
 
@@ -319,14 +393,45 @@ class Router:
             return self, self._cmds[head], rest
 
         self.error_console.print(
-            render_unknown_error("command", " ".join([*self.path(), head]), self.display_prog())
+            render_unknown_error(
+                "command", " ".join([*self.path(), head]), self.display_prog()
+            )
         )
 
         return None
 
     # ------------------------------------------------------------ hooks
 
-    def add_global_hook(
+    def create_hook(
+        self,
+        func: HookFunc,
+        name: str,
+        annotation: Any = bool,
+        default: Any = PydanticUndefined,
+        *,
+        include: Iterable[str | re.Pattern[str]] | None = None,
+        aliases: list[str] | None = None,
+        **field_kwargs: Any,
+    ) -> GlobalHook:
+        """
+        buils a hook without registering it
+        """
+
+        if default is PydanticUndefined:
+            base_type = unwrap_annotation(annotation)
+            default = False if base_type is bool else None
+
+        hook = GlobalHook(
+            name=name,
+            func=func,
+            annotation=annotation,
+            field=Field(default, aliases=aliases, **field_kwargs),
+            include=None if include is None else frozenset(include),
+        )
+
+        return hook
+
+    def add_hook(
         self,
         func: HookFunc,
         name: str,
@@ -351,20 +456,24 @@ class Router:
             aliases, **field_kwargs: Same as cli.field.Field (description, pattern, ...).
         """
         if not name.isidentifier() or name.startswith("_"):
-            raise ValueError(f"Hook name '{name}' must be a valid identifier not starting with '_'.")
+
+            raise ValueError(
+                f"Hook name '{name}' must be a valid identifier not starting with '_'."
+            )
 
         if name in self._hooks:
-            raise ValueError(f"Global hook '{name}' already exists in router '{self.name}'.")
+            raise ValueError(
+                f"Global hook '{name}' already exists in router '{self.name}'."
+            )
 
-        if default is PydanticUndefined:
-            default = False if unwrap_annotation(annotation) is bool else None
-
-        hook = GlobalHook(
-            name=name,
+        hook = self.create_hook(
             func=func,
+            name=name,
             annotation=annotation,
-            field=Field(default, aliases=aliases, **field_kwargs),
-            include=None if include is None else frozenset(include),
+            default=default,
+            include=include,
+            aliases=aliases,
+            **field_kwargs,
         )
 
         hook_flags = all_flags(name, hook.field)
@@ -386,12 +495,12 @@ class Router:
 
             for owner, cmd in self.walk_commands():
                 owner._check_command_hooks(cmd)
-            
+
         except ValueError:
             del self._hooks[name]
             raise
 
-    def global_hook(
+    def register_hook(
         self,
         name: str,
         annotation: Any = bool,
@@ -401,18 +510,18 @@ class Router:
         aliases: list[str] | None = None,
         **field_kwargs: Any,
     ) -> Callable[[HookFunc], HookFunc]:
-        """Decorator form of add_global_hook."""
+        """Decorator form of add_hook."""
 
         def wrapper(func: HookFunc) -> HookFunc:
 
-            self.add_global_hook(
-                func, 
-                name, 
-                annotation, 
-                default, 
-                include=include, 
-                aliases=aliases, 
-                **field_kwargs
+            self.add_hook(
+                func,
+                name,
+                annotation,
+                default,
+                include=include,
+                aliases=aliases,
+                **field_kwargs,
             )
 
             return func
@@ -439,8 +548,14 @@ class Router:
             else:
                 hooks.append((owner, hook))
 
-        replaced = {hook.name for _, hook in hooks}
-        hooks.extend((self, hook) for hook in self._hooks.values() if hook.name not in replaced)
+        replaced = { hook.name for _, hook in hooks }
+
+        hooks.extend(
+            (self, hook) 
+            for hook in self._hooks.values() 
+            if hook.name not in replaced
+        )
+
         return hooks
 
     def hooks_for(self, cmd: CommandInfo) -> list[GlobalHook]:
@@ -456,7 +571,9 @@ class Router:
 
         Hooks limited with `include` are shown on their commands' help pages instead.
         """
-        return build_global_options([hook for _, hook in self.all_hooks() if hook.include is None])
+        return build_global_options(
+            [hook for _, hook in self.all_hooks() if hook.include is None]
+        )
 
     # ------------------------------------------------------------ checks
 
@@ -470,7 +587,9 @@ class Router:
 
             problems += [
                 f"router '{router._display_id()}' disables unknown global hook '{name}'"
-                for name in sorted(router._disabled_hooks - inherited - set(router._hooks))
+                for name in sorted(
+                    router._disabled_hooks - inherited - set(router._hooks)
+                )
             ]
             problems += [
                 f"command '{router._command_id(cmd.name)}' disables unknown global hook '{name}'"
@@ -483,7 +602,9 @@ class Router:
                 f"includes {_describe_target(target)}, which matches no command"
                 for hook in router._hooks.values()
                 for target in (hook.include or ())
-                if not any(matches_target(target, command_id) for command_id in command_ids)
+                if not any(
+                    matches_target(target, command_id) for command_id in command_ids
+                )
             ]
 
         for owner, cmd in self.walk_commands():
@@ -529,11 +650,13 @@ class Router:
 
     def _relative_command_ids(self) -> list[str]:
         """Paths of every command in this subtree, relative to this router."""
-        return [owner._relative_id(self, cmd.name) for owner, cmd in self.walk_commands()]
+        return [
+            owner._relative_id(self, cmd.name) for owner, cmd in self.walk_commands()
+        ]
 
     def _relative_id(self, owner: "Router", cmd_name: str) -> str:
         """Id of one of this router's commands as seen from `owner` (an ancestor or self)."""
-        below_owner = self.path()[len(owner.path()):]
+        below_owner = self.path()[len(owner.path()) :]
         return PATH_SEPARATOR.join([*below_owner, cmd_name])
 
     def _command_id(self, cmd_name: str) -> str:
@@ -548,7 +671,7 @@ class Router:
             self.get_command(command_id)
         except KeyError:
             return False
-        
+
         return True
 
     def _known_hook_names(self) -> set[str]:
@@ -563,15 +686,22 @@ class Router:
 
 
 def _check_name(name: str, kind: str) -> None:
-    
-    if not name or PATH_SEPARATOR in name or name.startswith("-") or any(c.isspace() for c in name):
+
+    if (
+        not name
+        or PATH_SEPARATOR in name
+        or name.startswith("-")
+        or any(c.isspace() for c in name)
+    ):
         raise ValueError(
             f"{kind} name '{name}' is invalid: it can't be empty, start with '-', "
             f"or contain spaces or '{PATH_SEPARATOR}'."
         )
 
+
 def _describe_target(target: "str | re.Pattern[str]") -> str:
     return f"'{target}'" if isinstance(target, str) else f"pattern r'{target.pattern}'"
+
 
 def _fmt(flags: set[str]) -> str:
     return ", ".join(f"'{flag}'" for flag in sorted(flags))

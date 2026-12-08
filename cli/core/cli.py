@@ -76,7 +76,11 @@ class Cli(Router):
             owner.error_console.print(render_unknown_error("option", unknown[0], hint))
             return None
 
-        hook_args = {hook.name: parsed.pop(hook.name) for hook in hooks if hook.name in parsed}
+        hook_args = {
+            hook.name: parsed.pop(hook.name) 
+            for hook in hooks 
+            if hook.name in parsed
+        }
 
         try:
             validated = global_options.model_validate(hook_args)

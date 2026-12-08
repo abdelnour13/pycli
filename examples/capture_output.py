@@ -101,6 +101,10 @@ def main():
         script_path = os.path.join(SCRIPTS_DIR, example_config['script'])
         output_path  = os.path.join(IMAGES_DIR,f'{example_name}.png')
 
+        if not os.path.exists(script_path):
+            print(f"Skipping {script_path}")
+            continue
+
         generate(
             command=f"python3 {script_path} " + " ".join(example_config['args']),
             output=output_path,

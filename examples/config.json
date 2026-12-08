@@ -1,10 +1,184 @@
 {
-    "cli_help" : {
-        "script" : "basic.py",
-        "args" : ["--help"]
+    "basic_cli_help": {
+        "script": "basic.py",
+        "args": [
+            "--help"
+        ]
     },
-    "command_help" : {
-        "script" : "basic.py",
-        "args" : ["greet", "--help"]
+    "basic_command_help": {
+        "script": "basic.py",
+        "args": [
+            "greet",
+            "--help"
+        ]
+    },
+    "basic_run": {
+        "script": "basic.py",
+        "args": [
+            "greet",
+            "--name",
+            "Ada",
+            "--times",
+            "2",
+            "-s"
+        ]
+    },
+    "validation_help": {
+        "script": "validation.py",
+        "args": [
+            "deploy",
+            "--help"
+        ]
+    },
+    "validation_run": {
+        "script": "validation.py",
+        "args": [
+            "deploy",
+            "--service",
+            "api",
+            "-e",
+            "prod",
+            "--replicas",
+            "3",
+            "--tags",
+            "web",
+            "blue"
+        ]
+    },
+    "validation_error": {
+        "script": "validation.py",
+        "args": [
+            "deploy",
+            "-e",
+            "test",
+            "--replicas",
+            "50"
+        ]
+    },
+    "custom_model_run": {
+        "script": "custom_model.py",
+        "args": [
+            "serve",
+            "-p",
+            "8080",
+            "-w",
+            "4"
+        ]
+    },
+    "custom_model_error": {
+        "script": "custom_model.py",
+        "args": [
+            "serve",
+            "--port",
+            "80"
+        ]
+    },
+    "custom_types_run": {
+        "script": "custom_types.py",
+        "args": [
+            "connect",
+            "--primary",
+            "10.0.0.1:5432",
+            "--replicas",
+            "10.0.0.2:5432",
+            "10.0.0.3:5433"
+        ]
+    },
+    "custom_types_error": {
+        "script": "custom_types.py",
+        "args": [
+            "connect",
+            "--primary",
+            "10.0.0.300:5432"
+        ]
+    },
+    "bool_flags_help": {
+        "script": "bool_flags.py",
+        "args": [
+            "sync",
+            "--help"
+        ]
+    },
+    "bool_flags_run": {
+        "script": "bool_flags.py",
+        "args": [
+            "sync",
+            "--source",
+            "./docs",
+            "--dest",
+            "./backup",
+            "--dry-run",
+            "--no-verify",
+            "--compress"
+        ]
+    },
+    "hooks_help": {
+        "script": "global_hooks.py",
+        "args": [
+            "restore",
+            "--help"
+        ]
+    },
+    "hooks_timing": {
+        "script": "global_hooks.py",
+        "args": [
+            "create",
+            "--target",
+            "s3://snapshots",
+            "-t"
+        ]
+    },
+    "hooks_dry_run": {
+        "script": "global_hooks.py",
+        "args": [
+            "restore",
+            "--snapshot",
+            "42",
+            "--dry-run"
+        ]
+    },
+    "router_cli_help": {
+        "script": "routers.py",
+        "args": []
+    },
+    "router_group_help": {
+        "script": "routers.py",
+        "args": [
+            "db"
+        ]
+    },
+    "router_command_help": {
+        "script": "routers.py",
+        "args": [
+            "db",
+            "migrations",
+            "up",
+            "--help"
+        ]
+    },
+    "router_run": {
+        "script": "routers.py",
+        "args": [
+            "db",
+            "migrations",
+            "up",
+            "--steps",
+            "2"
+        ]
+    },
+    "router_unknown_command": {
+        "script": "routers.py",
+        "args": [
+            "db",
+            "migrate"
+        ]
+    },
+    "router_unknown_option": {
+        "script": "routers.py",
+        "args": [
+            "cache",
+            "clear",
+            "--all"
+        ]
     }
 }

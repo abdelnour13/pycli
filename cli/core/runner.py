@@ -16,10 +16,7 @@ def to_exit_code(result: Any) -> int:
     return EXIT_OK
 
 
-def execute_command(
-    req: Request, 
-    hooks: List[Tuple[GlobalHook, Any]]
-) -> int:
+def execute_command(req: Request, hooks: List[Tuple[GlobalHook, Any]]) -> int:
     """Run the given hooks in order around the command, then return the exit code.
 
     `hooks` are the hooks whose flag was given, each with its validated value.

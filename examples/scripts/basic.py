@@ -1,36 +1,32 @@
-from cli import Cli, Example
+"""A first CLI: each function becomes a command, each parameter becomes a flag."""
+from cli.core.cli import Cli
+from cli.core.command import Example
+from cli.field import Field
 
-cli = Cli(
-    name="test",
-    description="PyCli Test",
-    version="1.0.0"
-)
+cli = Cli("greeter", description="A friendly command-line greeter.", version="1.0.0")
+
 
 @cli.register_command(
-    name="greet",
-    description="Greets you by your name.",
-    examples= [
-        Example(
-            args={ "name" : "Abdelnour", "shout" : False },
-            description="Disable shouting."
-        )
-    ]
+    description="Greet someone.",
+    examples=[
+        Example({"name": "Ada"}, "Greet Ada once"),
+        Example({"name": "Ada", "times": 3, "shout": True}, "Greet Ada three times, loudly"),
+    ],
 )
 def greet(
-    name : str,
-    times : int = 1,
-    shout : bool = True
-) -> int:
-
-    message = f"hello {name}!"
-
-    if shout:
-        message = message.upper()
-
+    name: str = Field(description="Who to greet."),
+    times: int = Field(1, description="How many times to say it."),
+    shout: bool = Field(False, description="Uppercase the greeting.", aliases=["-s"]),
+) -> None:
+    message = f"Hello, {name}!"
     for _ in range(times):
-        print(message)
+        print(message.upper() if shout else message)
 
-    return 0
 
-if __name__ == '__main__':
+@cli.register_command(description="Say goodbye.")
+def bye(name: str = Field(description="Who to say goodbye to.")) -> None:
+    print(f"Goodbye, {name}!")
+
+
+if __name__ == "__main__":
     cli()

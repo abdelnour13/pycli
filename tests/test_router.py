@@ -1,109 +1,187 @@
 import pytest
 import sys
 sys.path.append('.')
-from typing import Set
+from itertools import product
+from pytest_mock import MockFixture
+from pydantic_core import PydanticUndefined
+from typing import Optional
 from cli.core.cli import Cli
 from cli.core.router import Router
-from cli.core.command import CommandInfo, Command
+from cli.core.command import CommandInfo, Command, Model, Example
 from cli.core.hooks import CallNext, Request, help_hook, GlobalHook, HookFunc
 from cli.core.runner import EXIT_OK, EXIT_USAGE_ERROR
+from cli.utils.models import create_model_from_func
+from cli.utils.parsing import field_flags, argname_from_fieldname
+from cli.field import Field
 from pydantic import BaseModel
-from unittest.mock import MagicMock, create_autospec
+from unittest.mock import MagicMock, create_autospec, patch, call
 
-def command_example_1(arg0 : int, arg1 : bool = True):
-    pass
+class Test_add_command:
 
-def command_example_2(arg0 : int, arg1 : bool = True):
-    pass
+    def test_create_command_basic(self) -> None:
+        """
+        creates a command and checks that `create_model_from_func` is called exactly once with
+        the correct argument and that its return value is used in the cmd_info.model.
+        """
 
-def hook_example1(req : Request, call_next : CallNext) -> int:
-    return call_next(req)
+        router = Router('test')
 
-def hook_example2(req : Request, call_next : CallNext) -> int:
-    return call_next(req)
+        def cmd(arg0 : int):
+            pass
 
-class TestRouterCreateCmd:
+        name = 'cmd'
+        desc = "command description"
 
-    def test_create_command(self) -> None:
+        with patch('cli.core.router.create_model_from_func') as create_model_from_func_mock:
 
-        router = Router(name="test")
+            cmd_info = router.create_command(
+                cmd=cmd, 
+                name=name, 
+                model=None,
+                description=desc
+            )
 
-        cmd = router.create_cmd(
-            cmd=command_example_1,
-            name="example",
+            create_model_from_func_mock.assert_called_once_with(f"{name.capitalize()}Config", cmd)
+            assert create_model_from_func_mock.return_value is cmd_info.model.pydantic_model
+            assert cmd_info.name == name
+            assert cmd_info.description == desc
+            assert len(cmd_info.disabled_hooks) == 0
+            assert cmd_info.strict
+
+    def test_create_command_model(self) -> None:
+        """
+        Tests if `create_model_from_func` is not called when the model passes its own model.
+        """
+
+        router = Router('test')
+
+        class Config:
+            arg0 : int
+        
+        def cmd(arg0 : int):
+            pass
+
+        name = 'cmd'
+        model = Model(pydantic_model=Config, spread=False)
+
+        with patch('cli.core.router.create_model_from_func') as create_model_from_func_mock:
+
+            cmd_info = router.create_command(
+                cmd=cmd, 
+                name=name, 
+                model=model,
+            )
+
+            create_model_from_func_mock.assert_not_called()
+
+            assert cmd_info.pydantic_model is Config
+            assert cmd_info.model.spread is model.spread
+
+    def test_create_command_examples_validated(self) -> None:
+        """
+        Tests if the examples are validated.
+        """
+
+        router = Router('test')
+        
+        class Config(BaseModel):
+            arg0 : int
+            arg1 : float = 0.0
+
+        Config.model_validate = MagicMock(wraps=Config.model_validate)
+        
+        def cmd(arg0 : int, arg1 : float = 0.0):
+            pass
+
+        name = 'cmd'
+        model = Model(pydantic_model=Config, spread=False)
+
+        examples = [
+            Example(args={ "arg0" : 5 }, description="any-description"),
+            Example(args={ "arg0" : 6, "arg1" : 5.0 }, description="any-description"),
+        ]
+
+        with patch('cli.core.router.create_model_from_func') as create_model_from_func_mock:
+
+            _ = router.create_command(
+                cmd=cmd, 
+                name=name, 
+                model=model,
+                examples=examples
+            )
+
+            create_model_from_func_mock.assert_not_called()
+
+        Config.model_validate.assert_has_calls([
+            call(e.args) 
+            for e in examples
+        ], any_order=False)
+
+    def test_add_command(self, mocker : MockFixture) -> None:
+        """
+        Test add_command base case
+        """
+
+        router = Router('test')
+        create_command_spy = mocker.spy(router, 'create_command')
+        _check_command_hooks_spy =  mocker.spy(router, '_check_command_hooks')
+        
+        def cmd(arg0 : int):
+            pass
+
+        name = 'cmd'
+
+        with patch('cli.core.router._check_name') as _check_name_mock:
+
+            router.add_command(
+                cmd=cmd, 
+                name=name, 
+                model=None,
+            )
+
+            _check_name_mock.assert_called_once()
+            _check_command_hooks_spy.assert_called_once()
+
+        assert len(router.commands()) == 1
+        assert name in router.commands()
+
+        create_command_spy.assert_called_once_with(
+            cmd=cmd,
+            name=name,
+            description=None,
+            model=None,
+            examples=None,
+            disable_hooks=(), 
             strict=True
         )
 
-        assert type(cmd) == CommandInfo
-        py_model = cmd.model.pydantic_model
-        assert issubclass(py_model, BaseModel)
-        assert set(py_model.model_fields) == { "arg0", "arg1" }
-        assert py_model.model_fields['arg0'].annotation == int
-        assert py_model.model_fields['arg1'].annotation == bool
-        assert py_model.model_fields['arg1'].default == True
+        assert create_command_spy.spy_return is router.get_command(name=name)
 
-        assert cmd.cmd is command_example_1
+    def test_add_command_conflict_on_command_name(self) -> None:
 
-    def test_add_command(self) -> None:
+        router = Router('test')
 
-        router = Router(name="test")
-        router.create_cmd = MagicMock(wraps=router.create_cmd)
+        def cmd0(arg0 : int):
+            pass
 
-        router.add_command(
-            cmd=command_example_1,
-            name="example"
-        )
+        def cmd1(arg0 : int, arg1 : bool):
+            pass
 
-        MagicMock.assert_called_once(router.create_cmd)
-        assert set(router.commands()) == { "example" }
-        cmd = router.get_command("example")
-        assert type(cmd) == CommandInfo
-        assert cmd.cmd is command_example_1
-
-    def test_command_name_clash(self) -> None:
-
-        router = Router(name="test")
-
-        cmd_name = "example"
-        router.add_command(cmd=command_example_1, name=cmd_name)
-
-        with pytest.raises(ValueError, match=f"'{cmd_name}' is already a command or router in '{router.name}'."):
-            router.add_command(cmd=command_example_1, name=cmd_name)
-
-
-class TestRouterAddGlobalHook:
-
-    def test_add_global_hook(self) -> None:
-
-        router = Router(name="test")
-
-        assert len(router.all_hooks()) == 1
-        owner, hook = router.all_hooks()[0]
-        assert type(hook) is GlobalHook
-        assert owner is router
-        assert hook.func is help_hook
-
-        router.add_global_hook(hook_example1, 'test_hook1', annotation=bool)
-
-        assert len(router.all_hooks()) == 2
-        owner, hook = router.all_hooks()[1]
-        assert type(hook) is GlobalHook
-        assert owner is router
-        assert hook.func is hook_example1
-
-    def test_hook_name_clash(self) -> None:
-
-        router = Router("test")
-
-        router.add_global_hook(hook_example1, 'test_hook1', annotation=bool)
+        router.add_command(cmd=cmd0, name='cmd0')
 
         with pytest.raises(ValueError):
-            router.add_global_hook(hook_example2, 'test_hook1', annotation=int)
+            router.add_command(cmd=cmd1, name='cmd0')
 
-class TestRouterResolveCommand:
+class Test_resolve_command:
 
     def test_shallow(self) -> None:
 
+        def command_example_1(arg0 : int):
+            pass
+
+        def command_example_2(arg0 : int):
+            pass
+        
         router = Router('test')
 
         router.add_command(command_example_1, name='cmd1')
@@ -121,6 +199,12 @@ class TestRouterResolveCommand:
         assert router.resolve_command(argv=["cmd3", "--arg0"]) is None
 
     def test_deep(self) -> None:
+
+        def command_example_1(arg0 : int):
+            pass
+
+        def command_example_2(arg0 : int):
+            pass
     
         router1 = Router('l1')
         router2 = Router('l2')
@@ -144,370 +228,387 @@ class TestRouterResolveCommand:
 
         assert router1.resolve_command(argv=["cmd2", "--arg0"]) is None
 
-class TestHooksScenarios:
+    def test_command_runs(self) -> None:
 
-    def test_hook_runs_shallow(self) -> None:
+        cli = Cli(name='test')
 
-        cli = Cli(name="test")
+        router = Router(name='l1')
 
-        hook_example1_mock = MagicMock(wraps=hook_example1)
-        command_example_1_mock = create_autospec(command_example_1, side_effect=command_example_1)
+        def command_example_1(arg0 : int, arg1 : bool = True):
+            pass
 
-        cli.add_command(command_example_1_mock, "cmd1")
-        cli.add_global_hook(hook_example1_mock, "hook1")
+        def command_example_2(arg0 : int, arg1 : Optional[bool]):
+            pass
 
-        ### Hook doesn't run because flag wasn't passed
-        r = cli.run(name="cmd1", argv=["--arg0", "5", "--no-arg1"])
-        assert r == EXIT_OK
-        hook_example1_mock.assert_not_called()
+        command_example_1_mock : MagicMock = create_autospec(command_example_1, side_effect=command_example_1)
+        command_example_2_mock : MagicMock = create_autospec(command_example_2, side_effect=command_example_2)
+
+        cli.add_command(command_example_1_mock, 'cmd1')
+        router.add_command(command_example_2_mock, 'cmd2')
+
+        cli.include_router(router)
+
+        assert cli.run(name='cmd1', argv=['--arg0', '5', '--no-arg1']) == EXIT_OK
+        assert cli.run(name='l1::cmd2', argv=['--arg0', '7']) == EXIT_OK
+
         command_example_1_mock.assert_called_once_with(arg0=5, arg1=False)
+        command_example_2_mock.assert_called_once_with(arg0=7, arg1=None)
 
-        hook_example1_mock.reset_mock()
-        command_example_1_mock.reset_mock()
-
-        ### Hook runs when the flag is passed
-        r = cli.run(name="cmd1", argv=["--arg0", "5", "--no-arg1", "--hook1"])
-        assert r == EXIT_OK
-        hook_example1_mock.assert_called_once()
-        command_example_1_mock.assert_called_once_with(arg0=5, arg1=False)
-
-    def test_hook_runs_deep(self) -> None:
+    def test_command_runs_validation_error(self) -> None:
     
-        cli = Cli(name="test")
-        router = Router('l1')
+        cli = Cli(name='test')
 
-        hook_example1_mock = MagicMock(wraps=hook_example1)
-        command_example_1_mock = create_autospec(command_example_1, side_effect=command_example_1)
+        ### Register command
+        def command_example_1(arg0 : int, arg1 : bool = True):
+            pass
 
-        router.add_command(command_example_1_mock, "cmd1")
-        cli.add_global_hook(hook_example1_mock, "hook1")
+        cmd_name = 'cmd1'
+        command_example_1_mock : MagicMock = create_autospec(command_example_1, side_effect=command_example_1)
+        cli.add_command(command_example_1_mock, cmd_name)
 
-        cli.include_router(router)
+        ### Mock model_validate
+        cmd_info = cli.get_command(cmd_name)
+        cmd_info.model.pydantic_model.model_validate = MagicMock(wraps=cmd_info.model.pydantic_model.model_validate)
 
-        ### Hook doesn't run because flag wasn't passed
-        r = cli.run(name="l1::cmd1", argv=["--arg0", "5", "--no-arg1"])
-        assert r == EXIT_OK
-        hook_example1_mock.assert_not_called()
-        command_example_1_mock.assert_called_once_with(arg0=5, arg1=False)
-
-        hook_example1_mock.reset_mock()
-        command_example_1_mock.reset_mock()
-
-        ### Hook runs when the flag is passed
-        r = cli.run(name="l1::cmd1", argv=["--arg0", "5", "--no-arg1", "--hook1"])
-        assert r == EXIT_OK
-        hook_example1_mock.assert_called_once()
-        command_example_1_mock.assert_called_once_with(arg0=5, arg1=False)
-
-    def test_hook_override(self) -> None:
+        ### Assertions
+        assert cli.run(name='cmd1', argv=['--arg0', 'hello', '--no-arg1']) == EXIT_USAGE_ERROR
+        cmd_info.model.pydantic_model.model_validate.assert_called_once_with({ 'arg0' : 'hello', 'arg1' : False })
+        command_example_1_mock.assert_not_called()
         
-        cli = Cli(name="test")
-        router = Router('l1')
 
-        hook_example1_mock = MagicMock(wraps=hook_example1)
-        hook_example2_mock = MagicMock(wraps=hook_example2)
-        command_example_1_mock = create_autospec(command_example_1, side_effect=command_example_1)
+class Test_add_hook:
 
-        router.add_command(command_example_1_mock, "cmd1")
-        cli.add_global_hook(hook_example1_mock, "hook1")
-        router.add_global_hook(hook_example2_mock, "hook1")
+    def test_create_hook_basic(self) -> None:
 
-        cli.include_router(router)
+        router = Router(name='test')
 
-        ### Hook doesn't run because flag wasn't passed
-        r = cli.run(name="l1::cmd1", argv=["--arg0", "5", "--no-arg1"])
-        assert r == EXIT_OK
-        hook_example1_mock.assert_not_called()
-        hook_example2_mock.assert_not_called()
-        command_example_1_mock.assert_called_once_with(arg0=5, arg1=False)
+        def hook(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
 
-        hook_example1_mock.reset_mock()
-        command_example_1_mock.reset_mock()
+        name = "test"
+        description = "A test hook"
 
-        ### Hook runs when the flag is passed
-        r = cli.run(name="l1::cmd1", argv=["--arg0", "5", "--no-arg1", "--hook1"])
-        assert r == EXIT_OK
-        hook_example1_mock.assert_not_called()
-        hook_example2_mock.assert_called_once()
-        command_example_1_mock.assert_called_once_with(arg0=5, arg1=False)
+        hook_info = router.create_hook(
+            func=hook,
+            name=name,
+            annotation=bool,
+            aliases=['-t'],
+            description=description
+        )
+
+        assert hook_info.func is hook
+        assert hook_info.name == name
+        assert hook_info.annotation is bool
+        assert field_flags(hook_info.name, hook_info.field) == [argname_from_fieldname(hook_info.name), '-t']
+        assert hook_info.field.default is False
+        assert hook_info.field.description == description
+
+    def test_add_hook_basic(self, mocker : MockFixture) -> None:
+
+        router = Router(name='test')
+
+        def hook(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
+        
+        name = "test"
+        description = "A test hook"
+
+        create_hook_spy = mocker.spy(router, "create_hook")
+
+        router.add_hook(
+            func=hook,
+            name=name,
+            annotation=bool,
+            aliases=['-t'],
+            description=description
+        )
+
+        assert name in router._hooks
+        assert len(router._hooks) == 2
+
+        create_hook_spy.assert_called_once_with(
+            func=hook,
+            name=name,
+            annotation=bool,
+            default=PydanticUndefined,
+            include=None,
+            aliases=['-t'],
+            description=description,
+        )
+
+        assert create_hook_spy.spy_return is router.get_hook(name=name)
+
+    def test_add_hook_conflict_on_shared_flag_with_other_hook(self) -> None:
+
+        router = Router(name='test')
+        
+        def hook0(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
+
+        def hook1(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
+
+        router.add_hook(func=hook0, name='test', aliases=['-t'])
+
+        with pytest.raises(ValueError):
+            router.add_hook(func=hook1, name='test')
+        
+        with pytest.raises(ValueError):
+            router.add_hook(func=hook1, name='different', aliases=['-t'])
+
+    def test_add_hook_conflict_on_shared_flag_with_command(self) -> None:
+
+        router = Router(name='test')
+                
+        def hook(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
+
+        def cmd(test : int) -> None:
+            pass
+        
+        # 1-
+        router.add_hook(func=hook, name='test', aliases=['-t'])
+
+        with pytest.raises(ValueError):
+            router.add_command(cmd=cmd, name='anyname')
+
+        router.clear()
+        assert len(router.commands()) == 0
+        assert len(router.all_hooks()) == 0
+
+        # 2-
+        def cmd(different : int = Field(aliases=['-t'])) -> None:
+            pass
+
+        router.add_hook(func=hook, name='test', aliases=['-t'])
+        
+        with pytest.raises(ValueError):
+            router.add_command(cmd=cmd, name='anyname')
+
+    def test_add_command_conflict_on_shared_flag_with_hook(self) -> None:
+
+        router = Router(name='test')
+
+        def hook(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
+
+        def cmd(test : int) -> None:
+            pass
+        
+        # 1-
+        router.add_command(cmd=cmd, name='anyname')
+
+        with pytest.raises(ValueError):
+            router.add_hook(func=hook, name='test', aliases=['-t'])
+
+        router.clear()
+
+        # 2-
+        def cmd(different : int = Field(aliases=['-t'])) -> None:
+            pass
+
+        router.add_command(cmd=cmd, name='anyname')
+        
+        with pytest.raises(ValueError):
+            router.add_hook(func=hook, name='test', aliases=['-t'])
 
     @pytest.mark.parametrize(
-        argnames=['hook', 'command', 'includes', 'raises'],
+        argnames=['pos', 'include', 'raises'],
         argvalues=[
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'command' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'hook' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'hook', 'command' },
-                False
-            ),
-        ]
-    )
-    def test_hook_command_clash_shallow(
-        self,
-        hook : HookFunc,
-        command : Command,
-        includes : Set[str],
-        raises : bool
-    ) -> None:
-
-        cli = Cli(name='test')
-
-        hook_mock = MagicMock(wraps=hook)
-        command_mock = create_autospec(command, side_effect=command)
-
-        cli.add_command(command_mock, "cmd1", disable_hooks=(('arg0',) if 'command' in includes else ()))
-
-        raised = False
-
-        try:
-            cli.add_global_hook(hook_mock, "arg0", include=(() if 'hook' in includes else None))
-        except ValueError:
-            raised = True
-
-        assert raises == raised
-
-    @pytest.mark.parametrize(
-        argnames=['hook', 'command', 'includes', 'raises'],
-        argvalues=[
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'command' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'hook' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'router' },
-                False
+            (pos, include, include == 'none')
+            for pos, include in product(
+                [0, 1, 2],
+                ['none', 'router', 'hook', 'command']
             )
         ]
     )
-    def test_hook_command_clash_deep1(
-        self,
-        hook : HookFunc,
-        command : Command,
-        includes : Set[str],
+    def test_add_hook_conflict_on_shared_flag_with_command_deep(self, 
+        pos : int,
+        include : str,
         raises : bool
     ) -> None:
 
-        cli = Cli(name='test')
-        router = Router(name='l1', disable_hooks=(('arg0',) if 'router' in includes else ()))
-
-        hook_mock = MagicMock(wraps=hook)
-        command_mock : MagicMock = create_autospec(command, side_effect=command)
-
-        router.add_command(command_mock, "cmd1", disable_hooks=(('arg0',) if 'command' in includes else ()))
-
-        cli.include_router(router)
-
+        hook_name = 'test'
+        cmd_name = 'anyname'
+    
+        router1 = Router(name='l1')
+        router2 = Router(name='l2', disable_hooks=[] if include != 'router' else [hook_name])
         raised = False
 
-        try:
-            cli.add_global_hook(hook_mock, "arg0", include=(() if 'hook' in includes else None))
-        except ValueError:
-            raised = True
+        if pos == 0:
+            router1.include_router(router2)
+                
+        def hook(req : Request, call_next : CallNext) -> int:
+            return call_next(req)
 
-        assert raises == raised
+        def cmd(flag : int = Field(aliases=['-t'])) -> None:
+            pass
+        
+        router1.add_hook(
+            func=hook, 
+            name=hook_name, 
+            aliases=['-t'],
+            include=None if include != 'hook' else []
+        )
 
-        if raised:
-            return
+        if pos == 1:
+            router1.include_router(router2)
 
-        cli.run(name="l1::cmd1", argv=["--arg0", '5'])
-        hook_mock.assert_not_called()
-        command_mock.assert_called_once_with(arg0=5, arg1=True)
+        if pos <= 1:
+
+            try:
+                router2.add_command(cmd=cmd, name=cmd_name, disable_hooks=[] if include != 'command' else [hook_name])
+            except ValueError:
+                raised = True
+
+        if pos == 2:
+
+            router2.add_command(cmd=cmd, name=cmd_name, disable_hooks=[] if include != 'command' else [hook_name])
+
+            try:
+                router1.include_router(router2)
+            except ValueError:
+                raised = True
+
+        assert raised == raises
+
+
+class Test_hook_runs:
+
+    def test_hook_runs(self) -> None:
+
+        cli = Cli(name='cli')
+        router = cli.create_router(name='router')
+
+        def cmd0(arg0 : int, arg1 : bool):
+            pass
+
+        def cmd1(arg0 : int, arg1 : bool):
+            pass
+
+        def top_level_hook0(req : Request, call_next : CallNext):
+            """to be inhereted by router"""
+            return call_next(req)
+
+        def top_level_hook1(req : Request, call_next : CallNext):
+            """to be overidden by router"""
+            return call_next(req)
+
+        def hook1(req : Request, call_next : CallNext):
+            """to override previous hook"""
+            return call_next(req)
+
+        def hook2(req : Request, call_next : CallNext):
+            """registered directly on router"""
+            return call_next(req)
+
+        cmd0_mock : MagicMock = create_autospec(cmd0, side_effect=cmd0)
+        cmd1_mock : MagicMock = create_autospec(cmd1, side_effect=cmd1)
+        top_level_hook0_mock = MagicMock(wraps=top_level_hook0)
+        top_level_hook1_mock = MagicMock(wraps=top_level_hook1)
+        hook1_mock = MagicMock(wraps=hook1)
+        hook2_mock = MagicMock(wraps=hook2)
+
+        def clear_all_mocks():
+            cmd0_mock.reset_mock()
+            cmd1_mock.reset_mock()
+            top_level_hook0_mock.reset_mock()
+            top_level_hook1_mock.reset_mock()
+            hook1_mock.reset_mock()
+            hook2_mock.reset_mock()
+
+        cli.add_command(cmd=cmd0_mock, name='cmd0')
+        router.add_command(cmd=cmd1_mock, name='cmd1')
+
+        cli.add_hook(func=top_level_hook0_mock, name='hook0')
+        cli.add_hook(func=top_level_hook1_mock, name='hook1')
+
+        router.add_hook(func=hook1_mock, name='hook1')
+        router.add_hook(func=hook2_mock, name='hook2')
+
+        assert [hook.name for hook in cli.hooks_for(cli.get_command('cmd0'))] == ['help', 'hook0', 'hook1']
+        assert [hook.name for hook in router.hooks_for(router.get_command('cmd1'))] == ['help', 'hook0', 'hook1', 'hook2']
+
+        ### Hooks not invoked
+        assert cli.run(name='cmd0', argv=['--arg0', '5', '--arg1']) == EXIT_OK
+        cmd0_mock.assert_called_once()
+        cmd1_mock.assert_not_called()
+        top_level_hook0_mock.assert_not_called()
+        top_level_hook1_mock.assert_not_called()
+        hook1_mock.assert_not_called()
+        hook2_mock.assert_not_called()
+
+        clear_all_mocks()
+
+        assert cli.run(name='router::cmd1', argv=['--arg0', '5', '--arg1']) == EXIT_OK
+        cmd0_mock.assert_not_called()
+        cmd1_mock.assert_called_once()
+        top_level_hook0_mock.assert_not_called()
+        top_level_hook1_mock.assert_not_called()
+        hook1_mock.assert_not_called()
+        hook2_mock.assert_not_called()
+
+        clear_all_mocks()
+
+        ### Hooks 0 and 1 invoked
+        assert cli.run(name='cmd0', argv=['--arg0', '5', '--arg1', '--hook0', '--hook1']) == EXIT_OK
+        cmd0_mock.assert_called_once()
+        cmd1_mock.assert_not_called()
+        top_level_hook0_mock.assert_called_once()
+        top_level_hook1_mock.assert_called_once()
+        hook1_mock.assert_not_called()
+        hook2_mock.assert_not_called()
+
+        clear_all_mocks()
+
+        assert cli.run(name='router::cmd1', argv=['--arg0', '5', '--arg1', '--hook0', '--hook1']) == EXIT_OK
+        cmd0_mock.assert_not_called()
+        cmd1_mock.assert_called_once()
+        top_level_hook0_mock.assert_called_once()
+        top_level_hook1_mock.assert_not_called()
+        hook1_mock.assert_called_once()
+        hook2_mock.assert_not_called()
+
+        clear_all_mocks()
+
+        ### Hook not registed
+        assert cli.run(name='cmd0', argv=['--arg0', '5', '--arg1', '--hook2']) == EXIT_USAGE_ERROR
+
+        clear_all_mocks()
+
+        ### Hook 2 invoked
+        assert cli.run(name='router::cmd1', argv=['--arg0', '5', '--arg1', '--hook0', '--hook2']) == EXIT_OK
+        cmd0_mock.assert_not_called()
+        cmd1_mock.assert_called_once()
+        top_level_hook0_mock.assert_called_once()
+        top_level_hook1_mock.assert_not_called()
+        hook1_mock.assert_not_called()
+        hook2_mock.assert_called_once()
 
     @pytest.mark.parametrize(
-        argnames=['hook', 'command', 'includes', 'raises'],
+        argnames=['include', 'exit_code'],
         argvalues=[
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'command' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'hook' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'router' },
-                False
-            )
+            (value, EXIT_OK if value == 'none' else EXIT_USAGE_ERROR)
+            for value in ['none', 'router', 'command', 'hook']
         ]
     )
-    def test_hook_command_clash_deep2(
-        self,
-        hook : HookFunc,
-        command : Command,
-        includes : Set[str],
-        raises : bool
-    ) -> None:
+    def test_hook_not_runs(self, include : str, exit_code : int) -> None:
 
-        cli = Cli(name='test')
-        router = Router(name='l1', disable_hooks=(('arg0',) if 'router' in includes else ()))
+        cli = Cli(name='cli')
 
-        hook_mock = MagicMock(wraps=hook)
-        command_mock = create_autospec(command, side_effect=command)
+        router = cli.create_router(name='router', disable_hooks=[] if include != 'router' else ['hook0'])
 
-        router.add_command(command_mock, "cmd1", disable_hooks=(('arg0',) if 'command' in includes else ()))
-        cli.add_global_hook(hook_mock, "arg0", include=(() if 'hook' in includes else None))
+        def cmd0(arg0 : int, arg1 : bool):
+            pass
 
-        raised = False
+        def top_level_hook0(req : Request, call_next : CallNext):
+            """to be inhereted by router"""
+            return call_next(req)
 
-        try:
-            cli.include_router(router)
-        except ValueError:
-            raised = True
+        cmd0_mock = create_autospec(spec=cmd0, side_effect=cmd0)
+        top_level_hook0_mock = create_autospec(spec=top_level_hook0, side_effect=top_level_hook0)
 
-        assert raises == raised
+        router.add_command(cmd=cmd0_mock, name='cmd0', disable_hooks=[] if include != 'command' else ['hook0'])
+        cli.add_hook(top_level_hook0_mock, name='hook0', include=None if include != 'hook' else [])
 
-        if raised:
-            return
-
-        cli.run(name="l1::cmd1", argv=["--arg0", '5'])
-        hook_mock.assert_not_called()
-        command_mock.assert_called_once_with(arg0=5, arg1=True)
-
-    @pytest.mark.parametrize(
-        argnames=['hook', 'command', 'includes', 'raises'],
-        argvalues=[
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'none' },
-                True
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'command' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'hook' },
-                False
-            ),
-            (
-                hook_example1,
-                command_example_1,
-                { 'router' },
-                False
-            )
-        ]
-    )
-    def test_hook_command_clash_deep3(
-        self,
-        hook : HookFunc,
-        command : Command,
-        includes : Set[str],
-        raises : bool
-    ) -> None:
-
-        cli = Cli(name='test')
-
-        router = Router(name='l1', disable_hooks=(('arg0',) if 'router' in includes else ()))
-        cli.include_router(router)
-
-        hook_mock = MagicMock(wraps=hook)
-        command_mock = create_autospec(command, side_effect=command)
-
-        router.add_command(command_mock, "cmd1", disable_hooks=(('arg0',) if 'command' in includes else ()))
-
-        raised = False
-
-        try:
-           cli.add_global_hook(hook_mock, "arg0", include=(() if 'hook' in includes else None))
-        except ValueError:
-            raised = True
-
-        assert raises == raised
-
-        if raised:
-            return
-
-        cli.run(name="l1::cmd1", argv=["--arg0", '5'])
-        hook_mock.assert_not_called()
-        command_mock.assert_called_once_with(arg0=5, arg1=True)
-
-
-# create_cmd : test generated model and cmd.cmd is func
-# add_command : check .commands() output, check create_command called.
-# add_command : add two commands with the same name : check an error is thrown.
-# add_global_hooks : checks .all_hooks() output
-# add two hooks with the same name check error thrown.
-# add two commands : check resolve command output, depending on argv[0] :
-    # -flag => default command
-    # command exists => that command and command's owner
-    # command doesn't exist => None
-# create a cli, add a command and a hook, run command and check hook runned (for both when flag is and not present).
-# clash between hook and a command that has the same flag
-# create a cli, add a command and a hook, mark hook as disabled at the command's level, run command check hook not run.
-# create a cli, add a command and a hook, mark hook as disabled at the hook's level (by making include non None array that doesn't include it), run command check hook not run.
-# create a cli, add a hook, create a router, add command to router, run command, check hook run.
-# create a cli, add a hook, create a router, disable hook at router level, run command check hook not run.
-# two hooks , different levels and flags check both run when command run.
-# create a cli, add hook1, create router add hook2 (same flag) check no conflict.
-# create a cli, add a hook1, create router add hook2 (same flag), add command, run command check hook2 run and hook1 not run.
-
-# unittest for individual methods : all_hooks, hooks_for
+        assert cli.run('router::cmd0', ['--arg0', '5', '--arg1', '--hook0']) == exit_code
