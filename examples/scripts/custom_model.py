@@ -1,9 +1,9 @@
 """Bring your own pydantic model: its validators run, and the command gets the validated object."""
 from pydantic import BaseModel, computed_field, field_validator
 
-from cli.core.cli import Cli
-from cli.core.command import Model
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.core.command import Model
+from pycli.field import Field
 
 cli = Cli("webserver", description="A tiny web server launcher.", version="1.0.0")
 

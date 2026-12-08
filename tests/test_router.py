@@ -5,14 +5,13 @@ from itertools import product
 from pytest_mock import MockFixture
 from pydantic_core import PydanticUndefined
 from typing import Optional
-from cli.core.cli import Cli
-from cli.core.router import Router
-from cli.core.command import CommandInfo, Command, Model, Example
-from cli.core.hooks import CallNext, Request, help_hook, GlobalHook, HookFunc
-from cli.core.runner import EXIT_OK, EXIT_USAGE_ERROR
-from cli.utils.models import create_model_from_func
-from cli.utils.parsing import field_flags, argname_from_fieldname
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.core.router import Router
+from pycli.core.command import Model, Example
+from pycli.core.hooks import CallNext, Request
+from pycli.core.runner import EXIT_OK, EXIT_USAGE_ERROR
+from pycli.utils.parsing import field_flags, argname_from_fieldname
+from pycli.field import Field
 from pydantic import BaseModel
 from unittest.mock import MagicMock, create_autospec, patch, call
 
@@ -32,7 +31,7 @@ class Test_add_command:
         name = 'cmd'
         desc = "command description"
 
-        with patch('cli.core.router.create_model_from_func') as create_model_from_func_mock:
+        with patch('pycli.core.router.create_model_from_func') as create_model_from_func_mock:
 
             cmd_info = router.create_command(
                 cmd=cmd, 
@@ -64,7 +63,7 @@ class Test_add_command:
         name = 'cmd'
         model = Model(pydantic_model=Config, spread=False)
 
-        with patch('cli.core.router.create_model_from_func') as create_model_from_func_mock:
+        with patch('pycli.core.router.create_model_from_func') as create_model_from_func_mock:
 
             cmd_info = router.create_command(
                 cmd=cmd, 
@@ -101,7 +100,7 @@ class Test_add_command:
             Example(args={ "arg0" : 6, "arg1" : 5.0 }, description="any-description"),
         ]
 
-        with patch('cli.core.router.create_model_from_func') as create_model_from_func_mock:
+        with patch('pycli.core.router.create_model_from_func') as create_model_from_func_mock:
 
             _ = router.create_command(
                 cmd=cmd, 
@@ -131,7 +130,7 @@ class Test_add_command:
 
         name = 'cmd'
 
-        with patch('cli.core.router._check_name') as _check_name_mock:
+        with patch('pycli.core.router._check_name') as _check_name_mock:
 
             router.add_command(
                 cmd=cmd, 

@@ -2,9 +2,9 @@ from typing import Protocol
 from pydantic import BaseModel
 from rich.console import Console
 from typing import Dict, Type
-from cli.core.command import CommandInfo
-from cli.field import Field
-from cli.utils.render import render_router_help, render_version
+from pycli.core.command import CommandInfo
+from pycli.field import Field
+from pycli.utils.render import render_router_help, render_version
 
 
 class RouterInfo(Protocol):

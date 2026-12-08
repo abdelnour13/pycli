@@ -1,8 +1,8 @@
 """Arguments are typed: values are converted and checked before the command runs."""
 from typing import Literal
 
-from cli.core.cli import Cli
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.field import Field
 
 cli = Cli("deployer", description="Deploy services to your environments.", version="1.0.0")
 

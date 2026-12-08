@@ -2,9 +2,9 @@ from argparse import SUPPRESS, ArgumentParser, BooleanOptionalAction
 from collections.abc import Sequence
 from typing import Any
 from pydantic import BaseModel
-from cli.field import FieldInfo, ALIASES_KEY
-from cli.utils.models import unwrap_annotation
-from cli.constants import SEQUENCE_TYPES
+from pycli.field import FieldInfo, ALIASES_KEY
+from pycli.utils.models import unwrap_annotation
+from pycli.constants import SEQUENCE_TYPES
 
 def argname_from_fieldname(field_name: str) -> str:
     return "--" + field_name.replace("_", "-")

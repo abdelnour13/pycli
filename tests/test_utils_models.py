@@ -6,9 +6,9 @@ from unittest.mock import patch
 from typing import Type, Optional, Union, Annotated, List, Callable, Set, Dict, Any, TypedDict
 from pydantic import AfterValidator, ValidationError
 from pydantic_core import PydanticUndefined
-from cli.field import Field, FieldInfo
-from cli.constants import ALIASES_KEY
-from cli.utils.models import (
+from pycli.field import Field, FieldInfo
+from pycli.constants import ALIASES_KEY
+from pycli.utils.models import (
     unwrap_annotation,
     callable_name,
     create_model_from_func,
@@ -226,7 +226,7 @@ class TestCreateModel:
         `ensure_supported_callable` is called once with the correct argument.
         """
 
-        with patch('cli.utils.models.ensure_supported_callable') as mock_ensure_supported_callable:
+        with patch('pycli.utils.models.ensure_supported_callable') as mock_ensure_supported_callable:
             py_model = create_model_from_func("test", case['func'])
             mock_ensure_supported_callable.assert_called_once_with(obj=case['func'])
 

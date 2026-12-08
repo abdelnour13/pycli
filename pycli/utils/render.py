@@ -10,10 +10,10 @@ from rich.console import Group, RenderableType
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-from cli.core.command import CommandInfo, Example
-from cli.utils.models import unwrap_annotation
-from cli.utils.parsing import argname_from_fieldname, field_flags, is_negatable
-from cli.constants import RENDER_WIDTH as WIDTH, UNION_ORIGINS, SEQUENCE_TYPES
+from pycli.core.command import CommandInfo, Example
+from pycli.utils.models import unwrap_annotation
+from pycli.utils.parsing import argname_from_fieldname, field_flags, is_negatable
+from pycli.constants import RENDER_WIDTH as WIDTH, UNION_ORIGINS, SEQUENCE_TYPES
 
 
 # ---------------------------------------------------------------- helpers

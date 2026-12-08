@@ -1,9 +1,9 @@
 """Global hooks: flags such as --timing that work on every command."""
 import time
 
-from cli.core.cli import Cli
-from cli.core.hooks import CallNext, Request
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.core.hooks import CallNext, Request
+from pycli.field import Field
 
 cli = Cli("backup", description="Back up and restore your data.", version="1.0.0")
 

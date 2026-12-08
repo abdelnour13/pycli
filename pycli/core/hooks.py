@@ -4,9 +4,9 @@ from typing import Any, Callable, Type, Dict, List, FrozenSet
 from pydantic import BaseModel, create_model
 from pydantic.fields import FieldInfo
 from rich.console import Console
-from cli.core.command import CommandInfo
-from cli.utils.render import render_help
-from cli.types import CommandReturn
+from pycli.core.command import CommandInfo
+from pycli.utils.render import render_help
+from pycli.types import CommandReturn
 
 @dataclass(frozen=True)
 class Request:

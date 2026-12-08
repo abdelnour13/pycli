@@ -1,8 +1,8 @@
 """Routers group commands: `ops db migrations up`."""
-from cli.core.cli import Cli
-from cli.core.hooks import CallNext, Request
-from cli.core.router import Router
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.core.hooks import CallNext, Request
+from pycli.core.router import Router
+from pycli.field import Field
 
 # Usually each router lives in its own module (routes/db.py, routes/cache.py, ...).
 

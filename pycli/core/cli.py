@@ -3,15 +3,15 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 from pydantic import ValidationError
 from rich.console import Console
-from cli.core.command import Command, CommandInfo
-from cli.core.default import CliInfo, DefaultCommand
-from cli.core.hooks import GlobalHook, HookFunc, Request, build_global_options
-from cli.core.hooks import help_hook as default_help_hook
-from cli.utils.parsing import parse_known_args
-from cli.utils.render import render_unknown_error, render_validation_error
-from cli.core.router import PATH_SEPARATOR, Router
-from cli.core.runner import EXIT_USAGE_ERROR, execute_command
-from cli.constants import HELP_HOOK
+from pycli.core.command import Command, CommandInfo
+from pycli.core.default import CliInfo, DefaultCommand
+from pycli.core.hooks import GlobalHook, HookFunc, Request, build_global_options
+from pycli.core.hooks import help_hook as default_help_hook
+from pycli.utils.parsing import parse_known_args
+from pycli.utils.render import render_unknown_error, render_validation_error
+from pycli.core.router import PATH_SEPARATOR, Router
+from pycli.core.runner import EXIT_USAGE_ERROR, execute_command
+from pycli.constants import HELP_HOOK
 
 
 class Cli(Router):

@@ -1,7 +1,7 @@
 """A first CLI: each function becomes a command, each parameter becomes a flag."""
-from cli.core.cli import Cli
-from cli.core.command import Example
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.core.command import Example
+from pycli.field import Field
 
 cli = Cli("greeter", description="A friendly command-line greeter.", version="1.0.0")
 

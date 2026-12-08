@@ -1,7 +1,7 @@
 from typing import Any, Sequence
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
-from cli.constants import ALIASES_KEY
+from pycli.constants import ALIASES_KEY
 
 def Field(
     default: Any = PydanticUndefined,

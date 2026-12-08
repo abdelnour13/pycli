@@ -3,8 +3,8 @@ import sys
 sys.path.append('.')
 from pydantic import BaseModel
 from typing import Set, Optional, List, Type, Any, Dict, Literal, Tuple
-from cli.field import Field, FieldInfo
-from cli.utils.parsing import (
+from pycli.field import Field, FieldInfo
+from pycli.utils.parsing import (
     argname_from_fieldname,
     field_flags,
     is_negatable,

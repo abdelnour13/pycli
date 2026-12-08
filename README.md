@@ -47,9 +47,9 @@ pip install -e .                 # add ".[dev]" for pytest and mypy
 Create a `Cli`, register functions as commands, and call it:
 
 ```python
-from cli.core.cli import Cli
-from cli.core.command import Example
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.core.command import Example
+from pycli.field import Field
 
 cli = Cli("greeter", description="A friendly command-line greeter.", version="1.0.0")
 
@@ -148,7 +148,7 @@ When a command needs field validators, computed values or settings shared with o
 ```python
 from pydantic import BaseModel, computed_field, field_validator
 
-from cli.core.command import Model
+from pycli.core.command import Model
 
 
 class ServerConfig(BaseModel):
@@ -237,10 +237,10 @@ A global hook is a flag that every command accepts, with code that runs around t
 ```python
 import time
 
-from cli.core.hooks import CallNext, Request
+from pycli.core.hooks import CallNext, Request
 
 
-@cli.register_hook("timing", description="Print how long the command took.", aliases=["-t"])
+@pycli.register_hook("timing", description="Print how long the command took.", aliases=["-t"])
 def timing(req: Request, call_next: CallNext) -> int:
     start = time.perf_counter()
     code = call_next(req)                       # run the command (and any inner hooks)
@@ -248,7 +248,7 @@ def timing(req: Request, call_next: CallNext) -> int:
     return code
 
 
-@cli.register_hook("dry_run", description="Show what would happen, change nothing.", include=["restore", "prune"])
+@pycli.register_hook("dry_run", description="Show what would happen, change nothing.", include=["restore", "prune"])
 def dry_run(req: Request, call_next: CallNext) -> int:
     req.console.print(f"[yellow]dry run:[/yellow] would run '{req.cmd.name}' with {req.args}")
     return 0                                    # don't call call_next: the command never runs
@@ -276,7 +276,7 @@ Hook flags appear on each command's help page, under *Global options*:
   - `prog`: how the command was invoked
   - `console` and `error_console`
 - **Return value:** an `int` exit code. Anything else counts as 0.
-- **Typed hooks:** `register_hook(name, annotation=bool, default=..., aliases=..., include=..., **Field options)`. Non-bool hooks work too, for example `cli.register_hook("log_level", Literal["debug", "info"], "info")`.
+- **Typed hooks:** `register_hook(name, annotation=bool, default=..., aliases=..., include=..., **Field options)`. Non-bool hooks work too, for example `pycli.register_hook("log_level", Literal["debug", "info"], "info")`.
 
 ### Choosing which commands a hook applies to
 
@@ -291,7 +291,7 @@ A hook's flags must not clash with a command's own flags. Clashes are reported w
 Routers group commands into sub-commands. A router holds commands, other routers and its own hooks, and `include_router` attaches it under a parent:
 
 ```python
-from cli.core.router import Router
+from pycli.core.router import Router
 
 migrations = Router("migrations", description="Schema migrations.")
 
@@ -317,7 +317,7 @@ def dump(output: str = Field(description="File to write.", aliases=["-o"])) -> N
 db.include_router(migrations)
 
 cli = Cli("ops", description="Operations toolbox for the team.", version="2.1.0")
-cli.include_router(db)
+pycli.include_router(db)
 ```
 
 Running the CLI with no arguments shows its groups:
@@ -350,14 +350,14 @@ src/
 ├── routes/
 │   ├── db.py          # router = Router("db", ...)
 │   └── cache.py       # router = Router("cache", ...)
-└── main.py            # cli = Cli(...); cli.include_router(db.router); ...
+└── main.py            # cli = Cli(...); pycli.include_router(db.router); ...
 ```
 
 Run it with `python3 -m src.main`.
 
 ## Errors and exit codes
 
-`cli()` exits with the code returned by `cli.run()`:
+`cli()` exits with the code returned by `pycli.run()`:
 
 | Situation | Exit code |
 |---|---|
@@ -372,24 +372,24 @@ Run it with `python3 -m src.main`.
 
 Unknown options are only an error for strict commands, which is the default. A command registered with `strict=False` ignores them.
 
-On the first run, `cli.check()` validates the whole setup. It reports, for example, `include` entries that match no command, and `disable_hooks` names that don't exist. You can call it in a test to catch setup mistakes early.
+On the first run, `pycli.check()` validates the whole setup. It reports, for example, `include` entries that match no command, and `disable_hooks` names that don't exist. You can call it in a test to catch setup mistakes early.
 
 ## Testing your CLI
 
-`cli.run()` takes the arguments directly and returns the exit code instead of exiting, which makes commands easy to test:
+`pycli.run()` takes the arguments directly and returns the exit code instead of exiting, which makes commands easy to test:
 
 ```python
 def test_greet(capsys) -> None:
-    assert cli.run(argv=["greet", "--name", "Ada", "--times", "2"]) == 0
+    assert pycli.run(argv=["greet", "--name", "Ada", "--times", "2"]) == 0
     assert capsys.readouterr().out == "Hello, Ada!\nHello, Ada!\n"
 
 
 def test_nested_command() -> None:
-    assert cli.run("db::migrations::up", ["--steps", "2"]) == 0
+    assert pycli.run("db::migrations::up", ["--steps", "2"]) == 0
 
 
 def test_setup() -> None:
-    cli.check()      # raises ValueError listing every setup problem
+    pycli.check()      # raises ValueError listing every setup problem
 ```
 
 To mock a command, keep its signature. PyCli builds the command's flags from the signature, so a plain `MagicMock`, whose signature is `(*args, **kwargs)`, is rejected:
@@ -398,7 +398,7 @@ To mock a command, keep its signature. PyCli builds the command's flags from the
 from unittest.mock import create_autospec
 
 mock = create_autospec(greet, side_effect=greet)
-cli.add_command(mock, "greet")
-cli.run(argv=["greet", "--name", "Ada"])
+pycli.add_command(mock, "greet")
+pycli.run(argv=["greet", "--name", "Ada"])
 mock.assert_called_once_with(name="Ada", times=1, shout=False)
 ```

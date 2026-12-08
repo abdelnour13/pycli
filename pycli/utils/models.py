@@ -3,8 +3,8 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 from typing import Annotated, Any, Callable, get_args, get_origin, Type
 from pydantic import BaseModel, create_model
-from cli.constants import UNION_ORIGINS
-from cli.types import Command
+from pycli.constants import UNION_ORIGINS
+from pycli.types import Command
 
 _IGNORED_PARAMS = {"self", "cls"}
 

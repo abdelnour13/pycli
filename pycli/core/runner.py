@@ -1,9 +1,9 @@
 from dataclasses import replace
 from typing import Any, List, Tuple
 from pydantic import ValidationError
-from cli.core.hooks import GlobalHook, Request
-from cli.utils.render import render_validation_error
-from cli.constants import HELP_HOOK
+from pycli.core.hooks import GlobalHook, Request
+from pycli.utils.render import render_validation_error
+from pycli.constants import HELP_HOOK
 
 EXIT_OK = 0
 EXIT_USAGE_ERROR = 2

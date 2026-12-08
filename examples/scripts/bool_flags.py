@@ -1,6 +1,6 @@
 """How bool parameters become flags."""
-from cli.core.cli import Cli
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.field import Field
 
 cli = Cli("syncer", description="Keep folders in sync.", version="1.0.0")
 

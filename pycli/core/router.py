@@ -4,24 +4,24 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 from pydantic_core import PydanticUndefined
 from rich.console import Console
-from cli.core.command import Command, CommandInfo, Example, Model
-from cli.core.default import RouterDefaultCommand, RouterInfo
-from cli.field import Field
-from cli.core.hooks import (
+from pycli.core.command import Command, CommandInfo, Example, Model
+from pycli.core.default import RouterDefaultCommand, RouterInfo
+from pycli.field import Field
+from pycli.core.hooks import (
     GlobalHook,
     HookFunc,
     build_global_options,
     help_hook as default_help_hook,
     matches_target,
 )
-from cli.utils.models import (
+from pycli.utils.models import (
     create_model_from_func,
     unwrap_annotation,
     callable_name,
 )
-from cli.utils.parsing import all_flags
-from cli.utils.render import prog, render_unknown_error
-from cli.constants import HELP_HOOK, PATH_SEPARATOR
+from pycli.utils.parsing import all_flags
+from pycli.utils.render import prog, render_unknown_error
+from pycli.constants import HELP_HOOK, PATH_SEPARATOR
 
 
 class Router:

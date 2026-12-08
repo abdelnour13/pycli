@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any, FrozenSet, Tuple, Type, Dict
 from pydantic import BaseModel
-from cli.types import Command
+from pycli.types import Command
 
 @dataclass(frozen=True)
 class Example:

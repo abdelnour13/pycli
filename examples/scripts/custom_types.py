@@ -3,8 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator
 
-from cli.core.cli import Cli
-from cli.field import Field
+from pycli.core.cli import Cli
+from pycli.field import Field
 
 
 class Address(BaseModel):
