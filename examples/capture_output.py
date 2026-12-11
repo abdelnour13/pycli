@@ -14,7 +14,6 @@ def generate(
     cols    : int = 100
 ) -> None:
 
-    HTML_TEMPLATE = "template.html"
     HTML_OUTPUT_FILE = "output.html"
 
     ### Execute command & capture ANSI ouput

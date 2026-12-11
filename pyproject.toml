@@ -32,7 +32,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["cli"]
+packages = ["pycli"]
 
 [tool.mypy]
 python_version = "3.10"
@@ -45,7 +45,7 @@ plugins = ["pydantic.mypy"]
 Homepage = "https://github.com/abdelnour13/pycli"
 
 [tool.setuptools.packages.find]
-include = ["cli*"]
+include = ["pycli*"]
 exclude = ["images*","capture_output*","examples*"]
 
 testpaths = ["tests"]
